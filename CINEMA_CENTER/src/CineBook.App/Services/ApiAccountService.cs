@@ -67,11 +67,10 @@ public sealed class ApiAccountService(HttpClient client, AppState state, ILocati
         var token = timeout.Token;
         try
         {
-            using var callback = new OAuthBrowserCallback();
             var verifier = Base64Url(RandomNumberGenerator.GetBytes(32));
             var challenge = Base64Url(SHA256.HashData(Encoding.ASCII.GetBytes(verifier)));
             using var start = await client.PostAsJsonAsync($"api/auth/external/{provider.ToLowerInvariant()}/start",
-                new { port = callback.Port, challenge, link }, token);
+                new { port = 0, challenge, link }, token);
             if (!start.IsSuccessStatusCode) return new AuthResult(false, await ReadErrorAsync(start, token), null);
 
             var launch = await ReadAsync<ExternalLaunch>(start, token);
@@ -79,25 +78,56 @@ public sealed class ApiAccountService(HttpClient client, AppState state, ILocati
             if (browser.GetLeftPart(UriPartial.Authority) != origin.GetLeftPart(UriPartial.Authority))
                 throw new HttpRequestException("Địa chỉ đăng nhập không hợp lệ.");
             using var process = Process.Start(new ProcessStartInfo(browser.AbsoluteUri) { UseShellExecute = true });
-            var code = await callback.ReceiveAsync(launch.Flow, token);
-            if (string.IsNullOrEmpty(code)) return new AuthResult(false, "Đăng nhập mạng xã hội đã bị hủy hoặc từ chối quyền.", null);
-
-            using var response = await client.PostAsJsonAsync("api/auth/external/complete",
-                new { flow = launch.Flow, code, verifier }, token);
-            if (!response.IsSuccessStatusCode) return new AuthResult(false, await ReadErrorAsync(response, token), null);
-
-            var result = await ReadAsync<AuthResult>(response, token);
+            var result = await WaitForSocialResultAsync(launch.Flow, verifier, token);
             if (result.Success && !link)
             {
-                SetCurrentUser(result.User);
-                try { ApplyPreferredCity(await GetProfileAsync(token)); }
-                catch (Exception ex) when (ex is HttpRequestException or AccountApiException or OperationCanceledException) { }
+                if (result.User is not { } user)
+                    return new AuthResult(false, "Máy chủ chưa trả về tài khoản CineBook. Hãy thử đăng nhập lại.", null);
+
+                SetCurrentUser(user);
+                if (!user.RequiresPasswordSetup)
+                    _ = LoadSocialProfileAsync(user, _avatarRevision);
             }
             return result;
         }
         catch (OperationCanceledException) when (!ct.IsCancellationRequested && timeout.IsCancellationRequested)
         {
             return new AuthResult(false, "Phiên đăng nhập đã hết hạn. Hãy thử lại.", null);
+        }
+    }
+
+    private async Task<AuthResult> WaitForSocialResultAsync(Guid flow, string verifier, CancellationToken ct)
+    {
+        while (true)
+        {
+            using var response = await client.PostAsJsonAsync("api/auth/external/complete", new { flow, verifier }, ct);
+            if (response.StatusCode != HttpStatusCode.Accepted)
+                return response.IsSuccessStatusCode
+                    ? await ReadAsync<AuthResult>(response, ct)
+                    : new AuthResult(false, await ReadErrorAsync(response, ct), null);
+
+            await Task.Delay(TimeSpan.FromSeconds(3), ct);
+        }
+    }
+
+    private async Task LoadSocialProfileAsync(User user, long avatarRevision)
+    {
+        using var timeout = new CancellationTokenSource(TimeSpan.FromSeconds(15));
+        try
+        {
+            using var response = await client.GetAsync("api/account", timeout.Token);
+            if (!response.IsSuccessStatusCode || !ReferenceEquals(CurrentUser, user)) return;
+
+            var profile = await ReadAsync<AccountProfile>(response, timeout.Token);
+            if (!ReferenceEquals(CurrentUser, user) || profile.Id != user.Id) return;
+
+            ApplyPreferredCity(profile);
+            await RefreshAvatarAsync(profile, avatarRevision, timeout.Token);
+        }
+        catch (Exception ex) when (ex is HttpRequestException or OperationCanceledException or JsonException
+                                   or IOException or FormatException or NotSupportedException)
+        {
+            // Việc tải hồ sơ bổ sung độc lập với phiên đăng nhập đã được xác nhận.
         }
     }
 

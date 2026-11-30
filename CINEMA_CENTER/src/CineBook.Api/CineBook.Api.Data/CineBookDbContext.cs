@@ -37,8 +37,17 @@ public class CineBookDbContext : DbContext
 	{
 	}
 
-	protected override void OnModelCreating(ModelBuilder modelBuilder)
+	protected CineBookDbContext(DbContextOptions options) : base(options)
 	{
+	}
+
+	protected override void OnModelCreating(ModelBuilder modelBuilder) => ConfigureModel(modelBuilder, postgres: false);
+
+	protected static void ConfigureModel(ModelBuilder modelBuilder, bool postgres)
+	{
+		if (postgres)
+			modelBuilder.HasDefaultSchema("cinebook");
+
 		modelBuilder.Entity<SeatHoldSeat>().HasKey((SeatHoldSeat x) => new { x.HoldId, x.SeatId });
 		modelBuilder.Entity<SeatHoldSeat>().HasOne<SeatHold>().WithMany()
 			.HasForeignKey((SeatHoldSeat x) => x.HoldId);
@@ -58,12 +67,12 @@ public class CineBookDbContext : DbContext
 		user.Property(x => x.District).HasMaxLength(100);
 		user.Property(x => x.Version).IsRowVersion();
 		user.HasIndex(x => x.Email).IsUnique();
-		user.HasIndex(x => x.Phone).IsUnique().HasFilter("[Phone] <> N''");
+		user.HasIndex(x => x.Phone).IsUnique().HasFilter(postgres ? "\"Phone\" <> ''" : "[Phone] <> N''");
 
 		var external = modelBuilder.Entity<ExternalLogin>();
 		external.HasKey(x => new { x.Provider, x.Subject });
 		external.Property(x => x.Provider).HasMaxLength(16);
-		external.Property(x => x.Subject).HasMaxLength(255).UseCollation("Latin1_General_100_BIN2");
+		external.Property(x => x.Subject).HasMaxLength(255).UseCollation(postgres ? "C" : "Latin1_General_100_BIN2");
 		external.HasIndex(x => new { x.UserId, x.Provider }).IsUnique();
 		external.HasOne(x => x.User).WithMany().HasForeignKey(x => x.UserId);
 

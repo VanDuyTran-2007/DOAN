@@ -4,8 +4,10 @@ using CineBook.Services;
 using CineBook.Services.Interfaces;
 using CineBook.Services.Mock;
 using CineBook.ViewModels;
+using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
+using System.Diagnostics.CodeAnalysis;
 using System.Net.Http;
 using System.Windows;
 
@@ -20,8 +22,18 @@ public partial class App : Application
         base.OnStartup(e);
 
         _host = Host.CreateDefaultBuilder()
+            .UseContentRoot(AppContext.BaseDirectory)
             .ConfigureServices(ConfigureServices)
             .Build();
+        var config = _host.Services.GetRequiredService<IConfiguration>();
+        if (!TryResolveApiAddress(config, out _))
+        {
+            MessageBox.Show("Hãy đặt CineBook__ApiBaseUrl thành địa chỉ HTTPS đầy đủ của API CineBook.", "CineBook",
+                MessageBoxButton.OK, MessageBoxImage.Warning);
+            _host.Dispose();
+            Shutdown();
+            return;
+        }
         await _host.StartAsync();
 
         var dev = DevOptions.Parse(e.Args);
@@ -46,8 +58,8 @@ public partial class App : Application
         services.AddSingleton<ISeatService, MockSeatService>();
         services.AddSingleton<HttpClient>(_ => new SessionHttpClient(new HttpClientHandler())
         {
-            BaseAddress = new Uri(context.Configuration["CineBook:ApiBaseUrl"] ?? "https://localhost:7085/"),
-            Timeout = TimeSpan.FromSeconds(15)
+            BaseAddress = TryResolveApiAddress(context.Configuration, out var address) ? address : throw new InvalidOperationException("CineBook API URL is missing."),
+            Timeout = context.Configuration.GetValue<bool>("CineBook:UseSharedApi") ? TimeSpan.FromSeconds(90) : TimeSpan.FromSeconds(15)
         });
         services.AddSingleton<ApiAccountService>();
         services.AddSingleton<IAuthService>(provider => provider.GetRequiredService<ApiAccountService>());
@@ -75,5 +87,22 @@ public partial class App : Application
         services.AddTransient<MyTicketsViewModel>();
         services.AddTransient<AccountViewModel>();
         services.AddTransient<BookingViewModel>();
+    }
+
+    private static bool TryResolveApiAddress(IConfiguration config, [NotNullWhen(true)] out Uri? address)
+    {
+        string? configured = config["CineBook:ApiBaseUrl"];
+        if (string.IsNullOrWhiteSpace(configured))
+            configured = config.GetValue<bool>("CineBook:UseSharedApi")
+                ? config["CineBook:SharedApiBaseUrl"]
+                : "https://localhost:7085/";
+        if (Uri.TryCreate(configured?.Trim(), UriKind.Absolute, out var uri) && uri.Scheme == Uri.UriSchemeHttps
+            && string.IsNullOrEmpty(uri.UserInfo) && string.IsNullOrEmpty(uri.Query) && string.IsNullOrEmpty(uri.Fragment))
+        {
+            address = new Uri(uri.AbsoluteUri.TrimEnd('/') + "/");
+            return true;
+        }
+        address = null;
+        return false;
     }
 }

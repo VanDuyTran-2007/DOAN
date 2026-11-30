@@ -114,7 +114,12 @@ public partial class AuthViewModel : ViewModelBase
         {
             var result = await _social.AuthenticateAsync(provider, link: false, ct);
             if (!result.Success) { ServerError = result.Error; return; }
-            LeaveAfterSuccess(result.User);
+            if (ct.IsCancellationRequested) return;
+
+            if (result.User?.RequiresPasswordSetup == true)
+                _nav.NavigateTo<AccountViewModel>();
+            else
+                _nav.NavigateTo<HomeViewModel>();
         }
         catch (OperationCanceledException) when (ct.IsCancellationRequested) { }
         catch (Exception) { ServerError = $"Không thể đăng nhập bằng {provider}. Vui lòng thử lại."; }

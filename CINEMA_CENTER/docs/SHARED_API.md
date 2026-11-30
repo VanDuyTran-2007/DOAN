@@ -2,44 +2,35 @@
 
 `CineBook.Api` là API có sẵn của dự án. Khi cả nhóm dùng cùng một địa chỉ API, mọi thao tác đăng ký, đăng nhập và cập nhật hồ sơ trên WPF dùng chung SQL Server mà máy chủ API kết nối tới. Các máy chạy WPF chỉ cần địa chỉ HTTPS của API. Quản trị viên dùng SSMS kết nối trực tiếp tới SQL Server qua mạng riêng hoặc VPN.
 
-## Demo khi nhóm chỉ có máy cá nhân
+## Thử HTTPS trên một máy
 
-Chọn một máy chạy cả API và SQL Server. Nếu nhóm demo trực tiếp và đã có HTTPS nội bộ, dùng địa chỉ nội bộ của máy đó. Nếu các thành viên ở xa nhau, nhờ người quản trị mạng của nhóm hoặc giảng viên cấp một mạng riêng. Một lựa chọn để tham khảo là [Tailscale Serve](https://tailscale.com/docs/use-cases/application-testing/share-local-dev-server-with-team), dùng proxy HTTPS trên chính máy chạy API.
+Mở `CINEMA_CENTER.slnx`, chọn **CineBook - HTTPS Local** và bấm Start để mở cả WPF lẫn API tại `https://localhost:7085/`. Nếu cần chuẩn bị database hoặc chứng chỉ phát triển, xem [README](../README.md). Kiểm tra API bằng cách mở `https://localhost:7085/api/movies`.
 
-### Start trong Visual Studio
-
-Mở `CINEMA_CENTER.slnx` và chọn profile bên cạnh nút Start. Nếu solution đang mở từ trước, đóng rồi mở lại để Visual Studio đọc các profile mới.
-
-| Profile | Dùng ở đâu | Khi bấm Start |
-|---|---|---|
-| **CineBook - Local** | Máy đang test riêng | Chạy API và WPF với cấu hình localhost |
-| **CineBook - Tailscale Host** | Máy có SQL Server và đang chia sẻ API | Chạy API nội bộ cổng 5085 và WPF trỏ tới URL Tailscale |
-| **CineBook - Tailscale Client** | Máy của thành viên đã kết nối Tailscale | Chạy WPF với URL Tailscale |
-
-Trên **máy chủ**, giữ Tailscale kết nối và chạy `tailscale serve http://127.0.0.1:5085` trong PowerShell Administrator. Sau đó chọn **CineBook - Tailscale Host** và bấm Start. Nếu đã cấu hình Serve chạy nền, kiểm tra bằng `tailscale serve status`. Máy thành viên chọn **CineBook - Tailscale Client** và bấm Start.
-
-URL chung lưu trong `src/CineBook.App/Properties/launchSettings.json`, ở profile `Tailscale`. Khi đổi máy chủ hoặc đổi URL, cập nhật trường `CineBook__ApiBaseUrl` ở đó.
-
-### Chạy bằng PowerShell
-
-1. Trên máy chủ demo, nếu database chưa được khởi tạo, chạy lệnh `--init-db` theo README. Mở PowerShell tại thư mục dự án và giữ tiến trình API chạy.
-
-   ```powershell
-   dotnet run --project src/CineBook.Api --no-launch-profile -- --urls http://127.0.0.1:5085 --CineBook:UseLoopbackProxy=true
-   ```
-
-2. Nếu người quản trị đã cấu hình Tailscale trên máy chủ và các máy thử, trên máy chủ chạy lệnh sau từ PowerShell có quyền Administrator.
-
-   ```powershell
-   tailscale serve http://127.0.0.1:5085
-   ```
-
-   Dùng URL HTTPS mà Serve in ra. Người quản trị cấp quyền tới HTTPS của máy chủ cho đúng thành viên nhóm. SQL Server và cổng HTTP `5085` tiếp tục ở máy chủ. Giữ cửa sổ Serve mở khi demo và bấm **Ctrl+C** khi kết thúc. Xem [lệnh Serve](https://tailscale.com/docs/reference/tailscale-cli/serve) và [quyền truy cập khi chia sẻ máy](https://tailscale.com/docs/features/sharing).
-3. Trên một máy đồng nghiệp đã được cấp quyền, mở `https://<địa-chỉ-api>/api/movies` để kiểm tra kết nối, sau đó cấu hình WPF theo bước 4 bên dưới. Máy chủ cần bật và API cần chạy trong lúc demo.
+`localhost` luôn chỉ máy đang chạy WPF. Để dùng chung dữ liệu, các máy thành viên cần một URL HTTPS chung mà tất cả đều truy cập được.
 
 ## Triển khai cho nhóm
 
-1. Chọn một máy chủ mà nhóm có quyền sử dụng, ví dụ máy chủ Windows/IIS của nhóm trong mạng riêng hoặc VPN. Chuẩn bị tên máy chủ và chứng chỉ HTTPS mà các máy WPF tin cậy. SQL Server có thể nằm cùng máy hoặc trong cùng mạng riêng. Xem [hướng dẫn triển khai ASP.NET Core với IIS](https://learn.microsoft.com/en-us/aspnet/core/host-and-deploy/iis/?view=aspnetcore-10.0).
+### Render và Supabase
+
+Sau khi commit cấu hình triển khai đã có trên GitHub, tạo **New → Web Service** trong Render và chọn repo DOAN cùng nhánh chứa thay đổi. Chọn **Docker**, instance **Free**, **Root Directory** là `CINEMA_CENTER`, **Dockerfile Path** là `./Dockerfile`, **Docker Build Context Directory** là `.` và **Health Check Path** là `/health`. [Cấu hình Docker trên Render](https://render.com/docs/docker)
+
+Trong **Environment**, thêm file CA tải từ Supabase vào **Secret Files** với tên `supabase-ca.crt`. Thêm ba biến từ thông tin **Session pooler**:
+
+| Key | Value |
+|---|---|
+| `Supabase__Host` | Host của Session pooler |
+| `Supabase__Username` | User của Session pooler |
+| `Supabase__Password` | Mật khẩu database, nhập nguyên văn |
+
+Khi dùng ba biến trên, có thể xóa biến cũ `ConnectionStrings__Supabase`. CineBook tự tạo chuỗi kết nối đến cổng 5432 với `SSL Mode=VerifyFull` và file CA trong `/etc/secrets`.
+
+Mở [danh sách phim từ API chung](https://doan-ifri.onrender.com/api/movies) để kiểm tra kết nối. Trong Visual Studio, chọn **CineBook - API Chung** để chỉ khởi chạy WPF. Profile dùng `https://doan-ifri.onrender.com/` mặc định. Có thể đặt biến môi trường `CineBook__ApiBaseUrl` khi cần trỏ tới một API khác.
+
+Render Free có thể mất khoảng một phút để phản hồi lần đầu sau khi ngủ. Để bật Google/Facebook trên dịch vụ chung, cấu hình các biến OAuth trên Render và khai báo callback theo hostname mới. [Cấu hình OAuth](SOCIAL_LOGIN.md) · [Biến môi trường và file bí mật trên Render](https://render.com/docs/configure-environment-variables)
+
+### Triển khai trên máy chủ Windows
+
+1. Chọn một máy chủ mà nhóm có quyền sử dụng, ví dụ máy chủ Windows chạy IIS. Chuẩn bị tên máy chủ và chứng chỉ HTTPS mà các máy WPF tin cậy. SQL Server có thể nằm cùng máy hoặc trong cùng mạng riêng. Xem [hướng dẫn triển khai ASP.NET Core với IIS](https://learn.microsoft.com/en-us/aspnet/core/host-and-deploy/iis/?view=aspnetcore-10.0).
 2. Từ thư mục dự án, build bản triển khai bằng PowerShell.
 
    ```powershell
@@ -60,7 +51,7 @@ URL chung lưu trong `src/CineBook.App/Properties/launchSettings.json`, ở prof
 
    ```powershell
    $env:CineBook__ApiBaseUrl = 'https://api-cinebook.example.com/'
-   dotnet run --project src/CineBook.App
+   dotnet run --project src/CineBook.App --launch-profile Local
    ```
 
    Thay URL ví dụ bằng URL thật. Đồng nghiệp có thể đăng ký tài khoản qua WPF khi đã được cấp quyền truy cập mạng tới API. Biến môi trường ở ví dụ áp dụng cho phiên PowerShell hiện tại và các chương trình được khởi chạy từ đó.

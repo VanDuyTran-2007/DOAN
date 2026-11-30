@@ -6,6 +6,7 @@ using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.Data.SqlClient;
 using Microsoft.EntityFrameworkCore;
+using Npgsql;
 
 namespace CineBook.Api.Controllers;
 
@@ -74,7 +75,8 @@ public sealed class AuthController(CineBookDbContext db, AccountPasswords passwo
     }
 
     internal static bool IsDuplicateContact(DbUpdateException error) =>
-        error.InnerException is SqlException { Number: 2601 or 2627 };
+        error.InnerException is SqlException { Number: 2601 or 2627 }
+            or PostgresException { SqlState: PostgresErrorCodes.UniqueViolation };
 
     internal static object ToUser(User user) =>
         new { user.Id, user.FullName, user.Email, user.Phone, user.AvatarUrl, user.MemberTier,
