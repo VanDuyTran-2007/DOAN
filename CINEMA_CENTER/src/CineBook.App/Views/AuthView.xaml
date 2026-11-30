@@ -7,7 +7,17 @@
 
         <!-- LỚP NỀN: collage poster trôi chậm + gradient navy phủ (đây là "Visual" nguồn cho hiệu ứng kính mờ) -->
         <Grid x:Name="BackgroundLayer">
-            <!-- Nền phẳng: không còn collage poster trôi và gradient phủ -->
+            <ctl:PosterWall Movies="{Binding WallMovies}" />
+            <Rectangle>
+                <Rectangle.Fill>
+                    <!-- Navy đặc ở bên phải (chỗ panel) → trong suốt dần sang trái -->
+                    <LinearGradientBrush StartPoint="1,0.5" EndPoint="0,0.5">
+                        <GradientStop Color="#F2070F1F" Offset="0" />
+                        <GradientStop Color="#CC070F1F" Offset="0.55" />
+                        <GradientStop Color="#B3070F1F" Offset="1" />
+                    </LinearGradientBrush>
+                </Rectangle.Fill>
+            </Rectangle>
         </Grid>
 
         <!-- Slogan bên trái -->
@@ -33,8 +43,10 @@
              3) Phủ lên trên: nền #0B1A33 opacity 0.55 + viền trắng 1px opacity 0.15. -->
         <Grid x:Name="GlassPanel" Width="420" HorizontalAlignment="Right" VerticalAlignment="Center" Margin="0,40,90,40"
               SizeChanged="OnLayoutChanged">
-            <Border x:Name="BlurLayer" Margin="-40" Visibility="Collapsed" />
-            <Border Background="{StaticResource NavyDark}" BorderBrush="{StaticResource NavyBorder}" BorderThickness="1" CornerRadius="16" />
+            <Border x:Name="BlurLayer" Margin="-40">
+                <Border.Effect><BlurEffect Radius="30" KernelType="Gaussian" /></Border.Effect>
+            </Border>
+            <Border Background="{StaticResource GlassFill}" BorderBrush="{StaticResource GlassBorder}" BorderThickness="1" CornerRadius="16" />
 
             <StackPanel Margin="28,24,28,24">
                 <TabControl x:Name="Tabs" SelectedIndex="{Binding SelectedTab, Mode=TwoWay}" SelectionChanged="OnTabChanged">
