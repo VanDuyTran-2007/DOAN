@@ -8,6 +8,7 @@
     <UseWPF>true</UseWPF>
     <RootNamespace>CineBook</RootNamespace>
     <AssemblyName>CineBook</AssemblyName>
+    <ApplicationIcon>Assets\CineBook.ico</ApplicationIcon>
     <ApplicationHighDpiMode>PerMonitorV2</ApplicationHighDpiMode>
   </PropertyGroup>
 
@@ -32,6 +33,7 @@
   </ItemGroup>
 
   <ItemGroup>
+    <Resource Include="Assets\CineBook.ico" />
     <Resource Include="poster\Call From The Deep.jpg" />
     <Resource Include="poster\City of Shadows.jpg" />
     <Resource Include="poster\Dragon Empire.jpg" />
