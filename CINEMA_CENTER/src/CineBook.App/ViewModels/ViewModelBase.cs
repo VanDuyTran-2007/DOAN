@@ -2,7 +2,7 @@ using CommunityToolkit.Mvvm.ComponentModel;
 
 namespace CineBook.ViewModels;
 
-public abstract partial class ViewModelBase : ObservableObject
+public abstract partial class ViewModelBase : ObservableValidator
 {
     /// <summary>Đang gọi service (không chặn UI thread).</summary>
     [ObservableProperty] private bool _isBusy;

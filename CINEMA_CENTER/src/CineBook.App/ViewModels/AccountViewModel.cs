@@ -1,3 +1,4 @@
+using System.ComponentModel.DataAnnotations;
 using System.IO;
 using System.Windows.Media;
 using System.Windows.Media.Imaging;
@@ -17,13 +18,30 @@ public sealed partial class AccountViewModel(IAccountService accounts, IAuthServ
     private CancellationTokenSource? _page;
 
     [ObservableProperty] private AccountProfile? _profile;
-    [ObservableProperty] private string _fullName = "";
-    [ObservableProperty] private string _email = "";
-    [ObservableProperty] private string _phone = "";
-    [ObservableProperty] private string _secondaryEmail1 = "";
-    [ObservableProperty] private string _secondaryEmail2 = "";
+    [ObservableProperty, NotifyDataErrorInfo]
+    [CustomValidation(typeof(AccountViewModel), nameof(ValidateName))]
+    private string _fullName = "";
+
+    [ObservableProperty, NotifyDataErrorInfo]
+    [Required(ErrorMessage = "Vui lòng nhập email chính.")]
+    [CustomValidation(typeof(AccountViewModel), nameof(ValidateEmail))]
+    private string _email = "";
+
+    [ObservableProperty, NotifyDataErrorInfo]
+    [RegularExpression(@"^\s*0[0-9]{9}\s*$|^\s*$", ErrorMessage = "Số điện thoại phải gồm 10 số, bắt đầu bằng 0.")]
+    private string _phone = "";
+
+    [ObservableProperty, NotifyDataErrorInfo]
+    [CustomValidation(typeof(AccountViewModel), nameof(ValidateEmail))]
+    private string _secondaryEmail1 = "";
+
+    [ObservableProperty, NotifyDataErrorInfo]
+    [CustomValidation(typeof(AccountViewModel), nameof(ValidateEmail))]
+    private string _secondaryEmail2 = "";
     [ObservableProperty] private string _city = "";
-    [ObservableProperty] private string _district = "";
+    [ObservableProperty, NotifyDataErrorInfo]
+    [StringLength(100, ErrorMessage = "Quận / huyện tối đa 100 ký tự.")]
+    private string _district = "";
     [ObservableProperty] private string? _error;
     [ObservableProperty] private bool _mustSetPassword;
     [ObservableProperty] private int _selectedTab;
@@ -80,6 +98,9 @@ public sealed partial class AccountViewModel(IAccountService accounts, IAuthServ
     [RelayCommand]
     private Task SaveAsync() => RunAsync(async ct =>
     {
+        ValidateAllProperties();
+        if (HasErrors) return;
+
         var changes = new AccountChanges(FullName.Trim(), Email.Trim(), Phone.Trim(),
             OptionalEmail(SecondaryEmail1), OptionalEmail(SecondaryEmail2), City.Trim(), District.Trim());
         FillEditor(await accounts.SaveAsync(changes, ct));
@@ -175,6 +196,19 @@ public sealed partial class AccountViewModel(IAccountService accounts, IAuthServ
     }
 
     private static string? OptionalEmail(string email) => string.IsNullOrWhiteSpace(email) ? null : email.Trim();
+
+    public static ValidationResult? ValidateName(string? value) =>
+        value?.Trim().Length is >= 2 and <= 100
+            ? ValidationResult.Success
+            : new ValidationResult("Họ tên phải có từ 2 đến 100 ký tự.");
+
+    public static ValidationResult? ValidateEmail(string? value)
+    {
+        var email = value?.Trim();
+        return string.IsNullOrEmpty(email) || email.Length <= 254 && new EmailAddressAttribute().IsValid(email)
+            ? ValidationResult.Success
+            : new ValidationResult("Email không đúng định dạng.");
+    }
 
     private static byte[] PrepareAvatar(string path)
     {
