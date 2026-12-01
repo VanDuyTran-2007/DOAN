@@ -1,7 +1,9 @@
 using System.Globalization;
+using System.IO;
 using System.Windows;
 using System.Windows.Data;
 using System.Windows.Media;
+using System.Windows.Media.Imaging;
 using CineBook.Models;
 
 namespace CineBook.Converters;
@@ -85,15 +87,32 @@ public class CountToVisibilityConverter : IValueConverter
 }
 
 /// <summary>
-/// Movie → brush poster. Chưa có PosterUrl thật thì sinh gradient từ màu placeholder (không dùng poster có bản quyền).
+/// Movie → brush poster. Tự động tải ảnh từ Resource hoặc thư mục output; nếu thiếu file sẽ chuyển sang màu nền Gradient.
 /// </summary>
 public class PosterBrushConverter : IValueConverter
 {
     public object Convert(object value, Type t, object p, CultureInfo c)
     {
         if (value is not Movie m) return Brushes.Transparent;
+
         if (!string.IsNullOrWhiteSpace(m.PosterUrl) && Uri.TryCreate(m.PosterUrl, UriKind.Absolute, out var uri))
-            return new ImageBrush(new System.Windows.Media.Imaging.BitmapImage(uri)) { Stretch = Stretch.UniformToFill };
+        {
+            try
+            {
+                return new ImageBrush(new BitmapImage(uri)) { Stretch = Stretch.UniformToFill };
+            }
+            catch
+            {
+                // Thử tìm trực tiếp file trong thư mục chạy (bin/Debug/.../poster/) nếu chưa đặt Build Action = Resource
+                var fileName = Path.GetFileName(uri.LocalPath);
+                var localFile = Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "poster", fileName);
+                if (File.Exists(localFile))
+                {
+                    return new ImageBrush(new BitmapImage(new Uri(localFile, UriKind.Absolute))) { Stretch = Stretch.UniformToFill };
+                }
+            }
+        }
+
         return Gradient(m.PlaceholderColorHex, new Point(0, 0), new Point(1, 1));
     }
 

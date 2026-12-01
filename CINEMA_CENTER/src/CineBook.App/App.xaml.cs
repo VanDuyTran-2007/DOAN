@@ -1,6 +1,7 @@
 using CineBook.Helpers;
 using CineBook.Navigation;
 using CineBook.Services;
+using CineBook.Services.Api;
 using CineBook.Services.Interfaces;
 using CineBook.Services.Mock;
 using CineBook.ViewModels;
@@ -35,22 +36,17 @@ public partial class App : Application
 
     private static void ConfigureServices(IServiceCollection services)
     {
-        // TODO-BACKEND: MockMovieService → ApiMovieService (HttpClient + JSON)
-        services.AddSingleton<IMovieService, MockMovieService>();
-        // TODO-BACKEND: MockCinemaService → ApiCinemaService
-        services.AddSingleton<ICinemaService, MockCinemaService>();
-        // TODO-BACKEND: MockShowtimeService → ApiShowtimeService
-        services.AddSingleton<IShowtimeService, MockShowtimeService>();
-        // TODO-BACKEND: MockSeatService → ApiSeatService (+ SignalR cho trạng thái ghế realtime)
-        services.AddSingleton<ISeatService, MockSeatService>();
-        // TODO-BACKEND: MockAuthService → ApiAuthService (JWT + refresh token, lưu bằng DPAPI)
-        services.AddSingleton<IAuthService, MockAuthService>();
-        // TODO-BACKEND: MockBookingService → ApiBookingService
-        services.AddSingleton<IBookingService, MockBookingService>();
-        // TODO-BACKEND: MockLocationService → WindowsLocationService (hoặc giữ mock nếu chỉ cần chọn thành phố)
+        // Kết nối trực tiếp tới CineBook.Api (https://localhost:7085)
+        services.AddSingleton(_ => ApiJson.CreateClient());
+        services.AddSingleton<IMovieService, ApiMovieService>();
+        services.AddSingleton<ICinemaService, ApiCinemaService>();
+        services.AddSingleton<IShowtimeService, ApiShowtimeService>();
+        services.AddSingleton<ISeatService, ApiSeatService>();
+        services.AddSingleton<IAuthService, ApiAuthService>();
+        services.AddSingleton<IBookingService, ApiBookingService>();
         services.AddSingleton<ILocationService, MockLocationService>();
 
-        // ---- Hạ tầng frontend (backend không cần đụng) ----
+        // ---- Hạ tầng frontend ----
         services.AddSingleton<AppState>();
         services.AddSingleton<IToastService, ToastService>();
         services.AddSingleton<INavigationService, NavigationService>();
@@ -58,7 +54,6 @@ public partial class App : Application
         services.AddSingleton<MainViewModel>();
         services.AddSingleton<MainWindow>();
 
-        // Mỗi trang là Transient để mỗi lần mở có state mới.
         services.AddTransient<HomeViewModel>();
         services.AddTransient<CategoriesViewModel>();
         services.AddTransient<CinemasViewModel>();
