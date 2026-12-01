@@ -48,25 +48,23 @@ public partial class App : Application
 
     private static void ConfigureServices(HostBuilderContext context, IServiceCollection services)
     {
-        // TODO-BACKEND: MockMovieService → ApiMovieService (HttpClient + JSON)
-        services.AddSingleton<IMovieService, MockMovieService>();
-        // TODO-BACKEND: MockCinemaService → ApiCinemaService
-        services.AddSingleton<ICinemaService, MockCinemaService>();
-        // TODO-BACKEND: MockShowtimeService → ApiShowtimeService
-        services.AddSingleton<IShowtimeService, MockShowtimeService>();
-        // TODO-BACKEND: MockSeatService → ApiSeatService (+ SignalR cho trạng thái ghế realtime)
-        services.AddSingleton<ISeatService, MockSeatService>();
         services.AddSingleton<HttpClient>(_ => new SessionHttpClient(new HttpClientHandler())
         {
             BaseAddress = TryResolveApiAddress(context.Configuration, out var address) ? address : throw new InvalidOperationException("CineBook API URL is missing."),
             Timeout = context.Configuration.GetValue<bool>("CineBook:UseSharedApi") ? TimeSpan.FromSeconds(90) : TimeSpan.FromSeconds(15)
         });
+        services.AddSingleton<ApiTransport>();
+        services.AddSingleton<ApiCatalogService>();
+        services.AddSingleton<IMovieService>(provider => provider.GetRequiredService<ApiCatalogService>());
+        services.AddSingleton<ICinemaService>(provider => provider.GetRequiredService<ApiCatalogService>());
+        services.AddSingleton<IShowtimeService>(provider => provider.GetRequiredService<ApiCatalogService>());
+        services.AddSingleton<ApiReservationService>();
+        services.AddSingleton<ISeatService>(provider => provider.GetRequiredService<ApiReservationService>());
+        services.AddSingleton<IBookingService>(provider => provider.GetRequiredService<ApiReservationService>());
         services.AddSingleton<ApiAccountService>();
         services.AddSingleton<IAuthService>(provider => provider.GetRequiredService<ApiAccountService>());
         services.AddSingleton<IAccountService>(provider => provider.GetRequiredService<ApiAccountService>());
         services.AddSingleton<ISocialAuthService>(provider => provider.GetRequiredService<ApiAccountService>());
-        // TODO-BACKEND: MockBookingService → ApiBookingService
-        services.AddSingleton<IBookingService, MockBookingService>();
         // TODO-BACKEND: MockLocationService → WindowsLocationService (hoặc giữ mock nếu chỉ cần chọn thành phố)
         services.AddSingleton<ILocationService, MockLocationService>();
 

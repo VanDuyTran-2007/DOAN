@@ -60,7 +60,7 @@ public partial class AccountPasswordWindow : Window
         catch (Exception ex)
         {
             if (ct.IsCancellationRequested) return;
-            Error.Text = ex is AccountApiException ? ex.Message : "Không thể kết nối API. Vui lòng thử lại.";
+            Error.Text = ex is CineBookApiException ? ex.Message : "Không thể kết nối API. Vui lòng thử lại.";
             Current.Clear();
             NewPassword.Clear();
             Confirmation.Clear();

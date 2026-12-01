@@ -27,6 +27,7 @@ public partial class BookingViewModel : ViewModelBase
     private readonly IToastService _toast;
     private readonly DispatcherTimer _timer = new() { Interval = TimeSpan.FromSeconds(1) };
     private SeatHold? _hold;
+    private bool _isActive;
     private SeatMap? _map;
 
     public BookingViewModel(IShowtimeService showtimes, ISeatService seats, IBookingService bookings, IMovieService movies,
@@ -98,6 +99,7 @@ public partial class BookingViewModel : ViewModelBase
     // ---------- Khởi tạo ----------
     public override async Task OnNavigatedToAsync(object? parameter)
     {
+        _isActive = true;
         _auth.AuthStateChanged += OnAuthStateChanged;
         var args = parameter as BookingArgs;
         IsBusy = true;
@@ -120,6 +122,7 @@ public partial class BookingViewModel : ViewModelBase
 
     public override void OnNavigatedFrom()
     {
+        _isActive = false;
         _auth.AuthStateChanged -= OnAuthStateChanged;
         _timer.Stop();
         ReleaseHold();
@@ -272,36 +275,72 @@ public partial class BookingViewModel : ViewModelBase
     private async Task HoldAndContinueAsync()
     {
         if (Showtime is null) return;
+        if (_auth.CurrentUser is null)
+        {
+            _toast.Show("Hãy đăng nhập để giữ ghế.", ToastKind.Error);
+            _nav.NavigateTo<AuthViewModel>(AuthTab.SignIn);
+            return;
+        }
+
         IsBusy = true;
         try
         {
-            ReleaseHold();
-            // TODO-BACKEND: POST /api/showtimes/{id}/holds body {seatIds[]} → SeatHold {holdId, expiresAt}
-            // WARNING-BACKEND: 2 người cùng chọn 1 ghế → server trả 409; UI sẽ tải lại sơ đồ ghế.
-            _hold = await _seats.HoldSeatsAsync(Showtime.Id, SelectedSeats.Select(s => s.Seat.Id).ToList());
+            if (_hold is { } previous)
+            {
+                await _seats.ReleaseSeatsAsync(previous.HoldId);
+                ClearHold();
+            }
+            var hold = await _seats.HoldSeatsAsync(Showtime.Id, SelectedSeats.Select(s => s.Seat.Id).ToList());
+            if (!_isActive)
+            {
+                await ReleaseInBackgroundAsync(hold.HoldId);
+                return;
+            }
+
+            _hold = hold;
             IsHolding = true;
             _timer.Start();
             OnTick();
             if (Combos.Count == 0) await LoadCombosAsync();
-            CurrentStep = 3;
+            if (_isActive && _hold is not null) CurrentStep = 3;
+        }
+        catch (CineBookApiException ex) when (ex.StatusCode == System.Net.HttpStatusCode.Conflict)
+        {
+            if (!_isActive) return;
+            _toast.Show(ex.Message, ToastKind.Error);
+            ResetSeats();
+            await GoToSeatsAsync();
         }
         catch (Exception ex)
         {
-            _toast.Show("Không giữ được ghế: " + ex.Message, ToastKind.Error);
+            ReleaseHold();
+            if (_isActive) _toast.Show("Không giữ được ghế: " + ex.Message, ToastKind.Error);
         }
         finally { IsBusy = false; }
     }
 
     private void ReleaseHold()
     {
+        var id = _hold?.HoldId;
+        ClearHold();
+        if (id is not null) _ = ReleaseInBackgroundAsync(id);
+    }
+
+    private async Task ReleaseInBackgroundAsync(string id)
+    {
+        try { await _seats.ReleaseSeatsAsync(id); }
+        catch (Exception ex) when (ex is CineBookApiException or System.Net.Http.HttpRequestException or OperationCanceledException)
+        {
+            // The reservation expires on the server even if the client disconnects.
+        }
+    }
+
+    private void ClearHold()
+    {
         _timer.Stop();
         IsHolding = false;
         CountdownText = "";
-        if (_hold is null) return;
-        var id = _hold.HoldId;
         _hold = null;
-        // TODO-BACKEND: DELETE /api/holds/{holdId} → 204 (nhả ghế khi người dùng rời trang / đổi ý)
-        _ = _seats.ReleaseSeatsAsync(id);
     }
 
     // ---------- Đồng hồ giữ ghế ----------
@@ -358,22 +397,17 @@ public partial class BookingViewModel : ViewModelBase
         IsBusy = true; PaymentError = null;
         try
         {
-            // TODO-BACKEND: POST /api/bookings body {showtimeId, holdId, seatIds[], combos{id:qty}} → Booking (Pending)
-            // WARNING-BACKEND: giá tính lại ở server; dùng Idempotency-Key để chống bấm 2 lần tạo 2 đơn.
             var booking = await _bookings.CreateBookingAsync(new CreateBookingRequest(
                 Showtime.Id, _hold.HoldId, SelectedSeats.Select(s => s.Seat.Id).ToList(),
                 Combos.Where(c => c.Quantity > 0).ToDictionary(c => c.Combo.Id, c => c.Quantity)));
 
-            // TODO-BACKEND: POST /api/bookings/{id}/pay body {method} → {paymentUrl}. Thực tế mở cổng thanh toán rồi chờ IPN.
-            // WARNING-BACKEND: trạng thái Paid chỉ đặt bởi IPN đã xác thực chữ ký của cổng thanh toán.
             var result = await _bookings.ConfirmPaymentAsync(booking.Id, method);
             if (!result.Success) { PaymentError = result.Error ?? "Thanh toán thất bại"; return; }
 
             CompletedBooking = result.Booking ?? booking;
-            _timer.Stop();
-            _hold = null; IsHolding = false; CountdownText = ""; // ghế đã thành vé, không cần nhả nữa
+            ClearHold();
             CurrentStep = 5;
-            _toast.Show("Thanh toán thành công!", ToastKind.Success);
+            _toast.Show("Đã xác nhận đơn đặt vé thử nghiệm.", ToastKind.Success);
         }
         catch (Exception ex) { PaymentError = "Lỗi thanh toán: " + ex.Message; }
         finally { IsBusy = false; }

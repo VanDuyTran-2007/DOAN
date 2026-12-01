@@ -133,7 +133,7 @@ public sealed partial class AccountViewModel(IAccountService accounts, IAuthServ
     public async Task VerifyAsync(string password, CancellationToken ct)
     {
         try { await accounts.VerifyPasswordAsync(password, ct); }
-        catch (AccountApiException ex) when ((int)ex.StatusCode == 423)
+        catch (CineBookApiException ex) when ((int)ex.StatusCode == 423)
         {
             if (Profile is { } profile) Profile = profile with { PasswordCheckLocked = true };
             throw;
@@ -193,7 +193,7 @@ public sealed partial class AccountViewModel(IAccountService accounts, IAuthServ
         IsBusy = true;
         try { await action(ct); }
         catch (OperationCanceledException) when (ct.IsCancellationRequested) { }
-        catch (Exception ex) { Error = ex is AccountApiException or InvalidDataException ? ex.Message : "Không thể hoàn thành yêu cầu. Hãy kiểm tra kết nối với API hoặc thử lại."; }
+        catch (Exception ex) { Error = ex is CineBookApiException or InvalidDataException ? ex.Message : "Không thể hoàn thành yêu cầu. Hãy kiểm tra kết nối với API hoặc thử lại."; }
         finally { IsBusy = false; }
     }
 

@@ -1,9 +1,9 @@
 using CineBook.Api.Controllers;
 using CineBook.Api.Data;
+using CineBook.Api.Services;
 using Microsoft.AspNetCore.Authentication;
 using Microsoft.AspNetCore.Authentication.Cookies;
 using Microsoft.AspNetCore.Identity;
-using Microsoft.AspNetCore.Mvc.Controllers;
 using Microsoft.EntityFrameworkCore;
 using Npgsql;
 using System.Diagnostics;
@@ -31,6 +31,11 @@ public class Program
 			builder.Logging.AddFilter("Microsoft.EntityFrameworkCore.Database.Command", LogLevel.Warning);
 		}
 		builder.Services.AddControllers();
+		builder.Services.AddScoped<CatalogService>();
+		builder.Services.AddScoped<ReservationService>();
+		builder.Services.AddScoped<AccountService>();
+		builder.Services.AddScoped<AccountAuthenticationService>();
+		builder.Services.AddScoped<ExternalAccountService>();
 		builder.Services.AddSingleton<IPasswordHasher<User>, PasswordHasher<User>>();
 		builder.Services.AddSingleton<AccountPasswords>();
 		var sqlServer = builder.Configuration.GetConnectionString("DefaultConnection");
@@ -77,6 +82,7 @@ public class Program
 		{
 			options.Cookie.Name = "CineBook.Session";
 			options.Cookie.SameSite = SameSiteMode.Strict;
+			options.Cookie.HttpOnly = true;
 			options.Cookie.SecurePolicy = CookieSecurePolicy.SameAsRequest;
 			options.ExpireTimeSpan = TimeSpan.FromHours(8);
 			options.Events.OnValidatePrincipal = async context =>
@@ -151,14 +157,6 @@ public class Program
 					context.Request.Scheme = "https";
 					context.Request.Host = new HostString(renderHost);
 				}
-				// WPF still uses mock checkout. Keep the demo mutation endpoints local.
-				var action = context.GetEndpoint()?.Metadata.GetMetadata<ControllerActionDescriptor>();
-				if (action?.ControllerName is "Bookings" or "Seats" &&
-				    !HttpMethods.IsGet(context.Request.Method) && !HttpMethods.IsHead(context.Request.Method))
-				{
-					context.Response.StatusCode = StatusCodes.Status404NotFound;
-					return;
-				}
 				await next(context);
 			});
 		webApplication.UseAuthentication();
@@ -174,6 +172,14 @@ public class Program
 			await next(context);
 		});
 		webApplication.UseAuthorization();
+		webApplication.Use(async (context, next) =>
+		{
+			try { await next(context); }
+			catch (ServiceException ex) when (!context.Response.HasStarted)
+			{
+				await Results.Problem(statusCode: ex.Status, detail: ex.Message).ExecuteAsync(context);
+			}
+		});
 		webApplication.MapGet("/health", async (CineBookDbContext db, CancellationToken ct) =>
 		{
 			try

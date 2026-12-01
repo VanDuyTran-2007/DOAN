@@ -72,4 +72,4 @@ URL API dành cho WPF. Với đồng nghiệp cần xem trực tiếp trong SSMS
 - Trên máy B, mở WPF với cùng URL API và đăng nhập bằng tài khoản thử. Tải lại hồ sơ để thấy thành phố đã lưu.
 - Trong SSMS, chạy lại truy vấn theo dõi để thấy tài khoản thử và phiên bản hồ sơ mới. Nếu máy B đổi thành phố rồi lưu, lần đọc tiếp theo trên máy A và trong SSMS sẽ thấy giá trị mới.
 
-Đăng ký, đăng nhập, hồ sơ, ảnh đại diện và danh sách voucher đã dùng API. Luồng đặt vé trong WPF vẫn dùng mock. API trả dữ liệu hiện tại khi được gọi, nên các trang đã mở cần tải lại để nhận thay đổi. Giao diện và API phân quyền quản trị là phần việc riêng nếu nhóm muốn quản lý trong CineBook thay vì SSMS.
+Danh mục, tài khoản, giữ ghế, tạo đơn và **Vé của tôi** dùng cùng API. Đăng nhập trước khi thử giữ ghế. Mỗi lượt giữ kéo dài tối đa 10 phút. Khi chạy demo trên Render, đặt biến môi trường `CineBook__EnableDemoPayments=true` nếu muốn thử bước xác nhận đơn. Đơn thử nghiệm được lưu trong database và không phát sinh giao dịch tiền. Sơ đồ ghế lấy trạng thái hiện tại khi mở hoặc tải lại.

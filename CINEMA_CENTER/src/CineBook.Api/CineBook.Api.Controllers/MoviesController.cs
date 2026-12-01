@@ -1,24 +1,12 @@
-using System.Threading.Tasks;
-using CineBook.Api.Data;
+using CineBook.Api.Services;
 using Microsoft.AspNetCore.Mvc;
-using Microsoft.EntityFrameworkCore;
 
 namespace CineBook.Api.Controllers;
 
 [ApiController]
-[Route("api/[controller]")]
-public class MoviesController : ControllerBase
+[Route("api/movies")]
+public sealed class MoviesController(CatalogService catalog) : ControllerBase
 {
-	private readonly CineBookDbContext _db;
-
-	public MoviesController(CineBookDbContext db)
-	{
-		_db = db;
-	}
-
-	[HttpGet]
-	public async Task<IActionResult> GetAll()
-	{
-		return Ok(await _db.Movies.ToListAsync());
-	}
+    [HttpGet]
+    public async Task<IActionResult> GetAll(CancellationToken ct) => Ok(await catalog.MoviesAsync(ct));
 }

@@ -1,6 +1,6 @@
 # CineBook – CINEMA_CENTER
 
-App đặt vé xem phim đa hệ thống rạp (CGV, Lotte Cinema, BHD Star, Cinestar). Solution gồm ứng dụng WPF và API ASP.NET Core dùng SQL Server. Đăng nhập, đăng ký và tài khoản cá nhân trong WPF gọi API. Danh mục và luồng đặt vé WPF hiện dùng dữ liệu demo. Xem [ghi chú backend](docs/BACKEND_NOTES.md).
+App đặt vé xem phim đa hệ thống rạp (CGV, Lotte Cinema, BHD Star, Cinestar). WPF gọi API ASP.NET Core cho danh mục, tài khoản và đặt vé. API lưu dữ liệu vào SQL Server hoặc Supabase PostgreSQL. Dữ liệu rạp và phim mẫu phục vụ demo. Xem [ghi chú backend](docs/BACKEND_NOTES.md).
 
 ## Cách chạy
 
@@ -28,7 +28,7 @@ Sau khi khởi tạo, API tự bổ sung một đợt lịch 7 ngày theo giờ 
 
 Nếu chạy Local bằng PowerShell, mở hai cửa sổ tại thư mục chứa solution. Chạy `dotnet run --project src/CineBook.Api --launch-profile https` ở cửa sổ đầu và `dotnet run --project src/CineBook.App --launch-profile Local` ở cửa sổ còn lại. Có thể kiểm tra API tại `https://localhost:7085/api/movies`.
 
-**Tổng chi tiêu** lấy từ các đơn đã thanh toán của tài khoản trong SQL Server. Đơn mock trên WPF chưa được đồng bộ vào số này. Tab **Voucher** chỉ hiển thị bản ghi trong bảng `Vouchers` đang ở khoảng hiệu lực UTC.
+**Tổng chi tiêu** lấy từ các đơn đã xác nhận của tài khoản trong cơ sở dữ liệu, gồm đơn thử nghiệm. Tab **Voucher** hiển thị các bản ghi đang ở khoảng hiệu lực UTC.
 
 Nếu muốn nhiều máy dùng cùng dữ liệu, xem [triển khai API chung và xem dữ liệu trong SSMS](docs/SHARED_API.md).
 Nếu muốn chuyển dữ liệu SQL Server lên PostgreSQL, xem [hướng dẫn chuyển CineBookDB sang Supabase](docs/SUPABASE.md).
@@ -68,7 +68,7 @@ CINEMA_CENTER/
 | Danh mục / Phim | Lọc thể loại, trạng thái, định dạng, sắp xếp; "Tải thêm" |
 | Đăng nhập / Đăng ký | Xác thực qua API, định dạng ngày sinh tự động và chỉ bật nút gửi khi form hợp lệ |
 | Tài khoản cá nhân | Hồ sơ lưu vào SQL Server, ảnh đại diện, xác thực và đổi mật khẩu, voucher đang phát hành |
-| Đặt vé | ① Chọn suất → ② Chọn ghế (sơ đồ sinh từ dữ liệu, zoom, đếm ngược 10:00) → ③ Bắp nước → ④ Thanh toán (mock 2s) → ⑤ Vé + QR giả |
+| Đặt vé | Chọn suất → giữ ghế qua API → chọn bắp nước → xác nhận thanh toán mô phỏng → lưu vé thử nghiệm vào cơ sở dữ liệu |
 | Vé của tôi | Danh sách vé đã thanh toán trong phiên |
 
 ## Quy ước code
@@ -102,7 +102,7 @@ dotnet run --project src/CineBook.App -- "--page=booking:st|m01|cgv-1|20261116|4
 - Giữ ghế được gọi khi bấm **"Giữ ghế & tiếp tục"** ở bước ② (không giữ ngay khi vừa chọn ghế) để giảm số lần gọi API;
   đồng hồ 10:00 chạy từ lúc đó. Nếu backend muốn giữ ghế theo từng lần bấm, chỉ cần đổi `ToggleSeat` trong `BookingViewModel`.
 - Ngày sinh khi đăng ký nhận 8 chữ số và tự định dạng thành `dd/MM/yyyy`.
-- Không bắt buộc đăng nhập để đặt vé trong bản demo; backend nên yêu cầu token ở `POST /api/bookings`.
+- Đăng nhập trước khi giữ ghế hoặc đặt vé. API kiểm tra cookie phiên và chủ sở hữu đơn. Xác nhận thanh toán mô phỏng mặc định bật ở môi trường Development.
 - "Nhắc tôi" và Quên mật khẩu hiện chỉ hiện toast.
 - Mã QR trên vé là **placeholder** (không quét được).
 - Trang chủ ưu tiên thành phố lưu trong tài khoản khi thành phố đó có trong danh mục demo. Khi chưa chọn, vị trí mặc định của bản demo là TP.HCM.

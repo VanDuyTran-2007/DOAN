@@ -7,25 +7,27 @@ using System.Net.Http.Json;
 using System.Security.Cryptography;
 using System.Text;
 using System.Text.Json;
-using System.Text.Json.Serialization;
 using System.Windows.Media.Imaging;
 using CineBook.Models;
 using CineBook.Services.Interfaces;
 
 namespace CineBook.Services;
 
-public sealed class AccountApiException(HttpStatusCode statusCode, string message) : Exception(message)
+public sealed class ApiAccountService : IAuthService, IAccountService, ISocialAuthService
 {
-    public HttpStatusCode StatusCode { get; } = statusCode;
-}
+    private readonly ApiTransport api;
+    private readonly HttpClient client;
+    private readonly AppState state;
+    private readonly ILocationService locations;
 
-public sealed class ApiAccountService(HttpClient client, AppState state, ILocationService locations)
-    : IAuthService, IAccountService, ISocialAuthService
-{
-    private static readonly JsonSerializerOptions Json = new(JsonSerializerDefaults.Web)
+    public ApiAccountService(ApiTransport api, AppState state, ILocationService locations)
     {
-        Converters = { new JsonStringEnumConverter() }
-    };
+        this.api = api;
+        client = api.Http;
+        this.state = state;
+        this.locations = locations;
+        api.SessionExpired += () => SetCurrentUser(null);
+    }
 
     public User? CurrentUser { get; private set; }
     public event EventHandler? AuthStateChanged;
@@ -41,16 +43,16 @@ public sealed class ApiAccountService(HttpClient client, AppState state, ILocati
     {
         using var response = await client.PostAsJsonAsync(path, request, ct);
         if (!response.IsSuccessStatusCode)
-            return new AuthResult(false, await ReadErrorAsync(response, ct), null,
+            return new AuthResult(false, await ApiTransport.ReadErrorAsync(response, ct), null,
                 InvalidCredentials: path == "api/auth/sign-in" && response.StatusCode == HttpStatusCode.Unauthorized);
 
-        var result = await ReadAsync<AuthResult>(response, ct);
+        var result = await ApiTransport.ReadAsync<AuthResult>(response, ct);
         SetCurrentUser(result.User);
         if (result.Success && result.User is not null)
         {
             // Lỗi tải tùy chọn địa phương không làm mất phiên đăng nhập thành công.
             try { ApplyPreferredCity(await GetProfileAsync(ct)); }
-            catch (Exception ex) when (ex is HttpRequestException or AccountApiException or TaskCanceledException) { }
+            catch (Exception ex) when (ex is HttpRequestException or CineBookApiException or TaskCanceledException) { }
         }
         return result;
     }
@@ -71,9 +73,9 @@ public sealed class ApiAccountService(HttpClient client, AppState state, ILocati
             var challenge = Base64Url(SHA256.HashData(Encoding.ASCII.GetBytes(verifier)));
             using var start = await client.PostAsJsonAsync($"api/auth/external/{provider.ToLowerInvariant()}/start",
                 new { port = 0, challenge, link }, token);
-            if (!start.IsSuccessStatusCode) return new AuthResult(false, await ReadErrorAsync(start, token), null);
+            if (!start.IsSuccessStatusCode) return new AuthResult(false, await ApiTransport.ReadErrorAsync(start, token), null);
 
-            var launch = await ReadAsync<ExternalLaunch>(start, token);
+            var launch = await ApiTransport.ReadAsync<ExternalLaunch>(start, token);
             var browser = new Uri(origin, launch.BrowserPath);
             if (browser.GetLeftPart(UriPartial.Authority) != origin.GetLeftPart(UriPartial.Authority))
                 throw new HttpRequestException("Địa chỉ đăng nhập không hợp lệ.");
@@ -103,8 +105,8 @@ public sealed class ApiAccountService(HttpClient client, AppState state, ILocati
             using var response = await client.PostAsJsonAsync("api/auth/external/complete", new { flow, verifier }, ct);
             if (response.StatusCode != HttpStatusCode.Accepted)
                 return response.IsSuccessStatusCode
-                    ? await ReadAsync<AuthResult>(response, ct)
-                    : new AuthResult(false, await ReadErrorAsync(response, ct), null);
+                    ? await ApiTransport.ReadAsync<AuthResult>(response, ct)
+                    : new AuthResult(false, await ApiTransport.ReadErrorAsync(response, ct), null);
 
             await Task.Delay(TimeSpan.FromSeconds(3), ct);
         }
@@ -118,7 +120,7 @@ public sealed class ApiAccountService(HttpClient client, AppState state, ILocati
             using var response = await client.GetAsync("api/account", timeout.Token);
             if (!response.IsSuccessStatusCode || !ReferenceEquals(CurrentUser, user)) return;
 
-            var profile = await ReadAsync<AccountProfile>(response, timeout.Token);
+            var profile = await ApiTransport.ReadAsync<AccountProfile>(response, timeout.Token);
             if (!ReferenceEquals(CurrentUser, user) || profile.Id != user.Id) return;
 
             ApplyPreferredCity(profile);
@@ -155,8 +157,8 @@ public sealed class ApiAccountService(HttpClient client, AppState state, ILocati
     {
         var avatarRevision = _avatarRevision;
         using var response = await client.GetAsync("api/account", ct);
-        await CheckAsync(response, ct);
-        var profile = await ReadAsync<AccountProfile>(response, ct);
+        await api.CheckAsync(response, ct);
+        var profile = await ApiTransport.ReadAsync<AccountProfile>(response, ct);
         await RefreshAvatarAsync(profile, avatarRevision, ct);
         return profile;
     }
@@ -164,8 +166,8 @@ public sealed class ApiAccountService(HttpClient client, AppState state, ILocati
     public async Task<AccountProfile> SaveAsync(AccountChanges changes, CancellationToken ct)
     {
         using var response = await client.PutAsJsonAsync("api/account", changes, ct);
-        await CheckAsync(response, ct);
-        var profile = await ReadAsync<AccountProfile>(response, ct);
+        await api.CheckAsync(response, ct);
+        var profile = await ApiTransport.ReadAsync<AccountProfile>(response, ct);
         if (CurrentUser is { } user)
         {
             SetCurrentUser(new User
@@ -210,8 +212,8 @@ public sealed class ApiAccountService(HttpClient client, AppState state, ILocati
         var photo = new ByteArrayContent(png) { Headers = { ContentType = new MediaTypeHeaderValue("image/png") } };
         form.Add(photo, "photo", "avatar.png");
         using var response = await client.PutAsync("api/account/avatar", form, ct);
-        await CheckAsync(response, ct);
-        var profile = await ReadAsync<AccountProfile>(response, ct);
+        await api.CheckAsync(response, ct);
+        var profile = await ApiTransport.ReadAsync<AccountProfile>(response, ct);
         if (IsCurrentAvatarRequest(profile.Id, avatarRevision))
         {
             _avatarRevision++;
@@ -239,29 +241,29 @@ public sealed class ApiAccountService(HttpClient client, AppState state, ILocati
     public async Task<IReadOnlyList<AccountVoucher>> GetVouchersAsync(CancellationToken ct)
     {
         using var response = await client.GetAsync("api/account/vouchers", ct);
-        await CheckAsync(response, ct);
-        return await ReadAsync<AccountVoucher[]>(response, ct);
+        await api.CheckAsync(response, ct);
+        return await ApiTransport.ReadAsync<AccountVoucher[]>(response, ct);
     }
 
     public async Task VerifyPasswordAsync(string password, CancellationToken ct)
     {
         using var response = await client.PostAsJsonAsync("api/account/password/verify", new { password }, ct);
-        await CheckAsync(response, ct);
+        await api.CheckAsync(response, ct);
     }
 
     public async Task ChangePasswordAsync(string current, string next, string confirmation, CancellationToken ct)
     {
         using var response = await client.PutAsJsonAsync("api/account/password",
             new { currentPassword = current, newPassword = next, confirmation }, ct);
-        await CheckAsync(response, ct);
+        await api.CheckAsync(response, ct);
     }
 
     public async Task SetInitialPasswordAsync(string next, string confirmation, CancellationToken ct)
     {
         using var response = await client.PutAsJsonAsync("api/account/password/setup",
             new { newPassword = next, confirmation }, ct);
-        await CheckAsync(response, ct);
-        SetCurrentUser(await ReadAsync<User>(response, ct));
+        await api.CheckAsync(response, ct);
+        SetCurrentUser(await ApiTransport.ReadAsync<User>(response, ct));
     }
 
     private void ApplyPreferredCity(AccountProfile profile)
@@ -282,34 +284,7 @@ public sealed class ApiAccountService(HttpClient client, AppState state, ILocati
         AuthStateChanged?.Invoke(this, EventArgs.Empty);
     }
 
-    private async Task CheckAsync(HttpResponseMessage response, CancellationToken ct)
-    {
-        if (response.IsSuccessStatusCode) return;
-        if (response.StatusCode == HttpStatusCode.Unauthorized) SetCurrentUser(null);
-        throw new AccountApiException(response.StatusCode, await ReadErrorAsync(response, ct));
-    }
 
-    private static async Task<T> ReadAsync<T>(HttpResponseMessage response, CancellationToken ct) =>
-        await response.Content.ReadFromJsonAsync<T>(Json, ct)
-        ?? throw new HttpRequestException("API trả về dữ liệu trống.");
-
-    private static async Task<string> ReadErrorAsync(HttpResponseMessage response, CancellationToken ct)
-    {
-        try
-        {
-            var problem = await response.Content.ReadFromJsonAsync<JsonElement>(cancellationToken: ct);
-            if (problem.ValueKind == JsonValueKind.Object &&
-                problem.TryGetProperty("detail", out var detail) && detail.ValueKind == JsonValueKind.String)
-                return detail.GetString()!;
-        }
-        catch (Exception ex) when (ex is JsonException or NotSupportedException) { }
-        return response.StatusCode switch
-        {
-            HttpStatusCode.Unauthorized => "Bạn cần đăng nhập lại.",
-            HttpStatusCode.BadRequest => "Vui lòng kiểm tra thông tin đã nhập.",
-            _ => "Không thể hoàn thành yêu cầu. Vui lòng thử lại."
-        };
-    }
 }
 
 internal sealed class SessionHttpClient(HttpClientHandler handler) : HttpClient(handler)

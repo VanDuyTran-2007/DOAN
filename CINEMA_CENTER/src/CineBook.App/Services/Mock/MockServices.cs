@@ -63,7 +63,7 @@ public class MockCinemaService : ICinemaService
     public async Task<IReadOnlyList<Cinema>> GetNearbyAsync(double lat, double lng, double radiusKm, CancellationToken ct = default)
     {
         await Net.Delay(ct, 800);
-        foreach (var c in MockData.Cinemas) c.DistanceKm = Haversine(lat, lng, c.Latitude, c.Longitude);
+        foreach (var c in MockData.Cinemas) c.DistanceKm = CinemaDistance.Kilometers(lat, lng, c.Latitude, c.Longitude);
         return MockData.Cinemas.Where(c => c.DistanceKm <= radiusKm).OrderBy(c => c.DistanceKm).ToList();
     }
 
@@ -73,14 +73,6 @@ public class MockCinemaService : ICinemaService
         return MockData.Movies.Where(m => m.Status == MovieStatus.NowShowing && MockData.IsScreening(m.Id, cinemaId)).ToList();
     }
 
-    private static double Haversine(double lat1, double lon1, double lat2, double lon2)
-    {
-        const double R = 6371;
-        double dLat = (lat2 - lat1) * Math.PI / 180, dLon = (lon2 - lon1) * Math.PI / 180;
-        double a = Math.Sin(dLat / 2) * Math.Sin(dLat / 2)
-                 + Math.Cos(lat1 * Math.PI / 180) * Math.Cos(lat2 * Math.PI / 180) * Math.Sin(dLon / 2) * Math.Sin(dLon / 2);
-        return R * 2 * Math.Atan2(Math.Sqrt(a), Math.Sqrt(1 - a));
-    }
 }
 
 public class MockShowtimeService : IShowtimeService

@@ -1,0 +1,39 @@
+using System.Net.Http.Json;
+using CineBook.Models;
+using CineBook.Services.Interfaces;
+
+namespace CineBook.Services;
+
+public sealed class ApiReservationService(ApiTransport api) : ISeatService, IBookingService
+{
+    public Task<SeatMap> GetSeatMapAsync(string id, CancellationToken ct = default) =>
+        api.GetAsync<SeatMap>($"api/showtimes/{Uri.EscapeDataString(id)}/seats", ct);
+
+    public Task<SeatHold> HoldSeatsAsync(string id, IReadOnlyList<string> seatIds, CancellationToken ct = default) =>
+        PostAsync<SeatHold>($"api/showtimes/{Uri.EscapeDataString(id)}/holds", new { seatIds }, ct);
+
+    public async Task ReleaseSeatsAsync(string holdId, CancellationToken ct = default)
+    {
+        using var response = await api.Http.DeleteAsync($"api/holds/{Uri.EscapeDataString(holdId)}", ct);
+        await api.CheckAsync(response, ct);
+    }
+
+    public async Task<IReadOnlyList<Combo>> GetCombosAsync(CancellationToken ct = default) =>
+        await api.GetAsync<Combo[]>("api/combos", ct);
+
+    public Task<Booking> CreateBookingAsync(CreateBookingRequest request, CancellationToken ct = default) =>
+        PostAsync<Booking>("api/bookings", request, ct);
+
+    public Task<PaymentResult> ConfirmPaymentAsync(string id, PaymentMethod method, CancellationToken ct = default) =>
+        PostAsync<PaymentResult>($"api/bookings/{Uri.EscapeDataString(id)}/pay", new { method = method.ToString() }, ct);
+
+    public async Task<IReadOnlyList<Booking>> GetMyTicketsAsync(CancellationToken ct = default) =>
+        await api.GetAsync<Booking[]>("api/me/bookings", ct);
+
+    private async Task<T> PostAsync<T>(string path, object request, CancellationToken ct)
+    {
+        using var response = await api.Http.PostAsJsonAsync(path, request, ct);
+        await api.CheckAsync(response, ct);
+        return await ApiTransport.ReadAsync<T>(response, ct);
+    }
+}
