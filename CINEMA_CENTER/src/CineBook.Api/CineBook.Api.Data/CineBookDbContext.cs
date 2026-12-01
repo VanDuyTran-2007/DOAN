@@ -66,6 +66,7 @@ public class CineBookDbContext : DbContext
 		user.Property(x => x.City).HasMaxLength(100);
 		user.Property(x => x.District).HasMaxLength(100);
 		user.Property(x => x.Version).IsRowVersion();
+		user.Property(x => x.BirthDate).IsConcurrencyToken();
 		user.HasIndex(x => x.Email).IsUnique();
 		user.HasIndex(x => x.Phone).IsUnique().HasFilter(postgres ? "\"Phone\" <> ''" : "[Phone] <> N''");
 

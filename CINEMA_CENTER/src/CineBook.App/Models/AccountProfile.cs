@@ -20,7 +20,7 @@ public record AccountProfile(
 }
 
 public record AccountChanges(string FullName, string Email, string Phone, string? SecondaryEmail1,
-    string? SecondaryEmail2, string City, string District);
+    string? SecondaryEmail2, string City, string District, DateOnly? BirthDate = null);
 
 public record AccountVoucher(string Code, string Title, string Description, DateTime EndsAtUtc)
 {

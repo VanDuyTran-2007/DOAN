@@ -39,6 +39,18 @@ public sealed class AccountController(CineBookDbContext db, AccountPasswords pas
             secondary1 is not null && secondary1 == secondary2)
             return Problem(statusCode: 400, detail: "Họ tên phải có ít nhất 2 ký tự và các email phải khác nhau.");
 
+        if (request.BirthDate is { } birthDate)
+        {
+            if (user.BirthDate is { } savedDate && savedDate != birthDate)
+                return Problem(statusCode: 409, detail: "Ngày sinh đã lưu và không thể thay đổi.");
+
+            var today = DateOnly.FromDateTime(DateTime.UtcNow.AddHours(7));
+            if (user.BirthDate is null && (birthDate > today || birthDate < today.AddYears(-120)))
+                return Problem(statusCode: 400, detail: "Ngày sinh không hợp lệ.");
+
+            user.BirthDate = birthDate;
+        }
+
         user.FullName = name;
         user.Email = primary;
         user.SecondaryEmail1 = secondary1;
@@ -224,7 +236,8 @@ public record UpdateAccountDto(
     [StringLength(254), EmailAddress] string? SecondaryEmail1,
     [StringLength(254), EmailAddress] string? SecondaryEmail2,
     [StringLength(100)] string? City,
-    [StringLength(100)] string? District);
+    [StringLength(100)] string? District,
+    DateOnly? BirthDate = null);
 
 public record VerifyAccountPasswordDto([Required, StringLength(256)] string Password);
 

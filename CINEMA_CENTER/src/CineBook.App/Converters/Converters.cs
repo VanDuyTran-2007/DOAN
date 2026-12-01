@@ -88,14 +88,14 @@ public class CountToVisibilityConverter : IValueConverter
 /// <summary>
 /// Movie → brush poster. Chưa có PosterUrl thật thì sinh gradient từ màu placeholder (không dùng poster có bản quyền).
 /// </summary>
-public class PosterBrushConverter : IValueConverter
+public class PosterBrushConverter : IMultiValueConverter
 {
     private static readonly Dictionary<(Uri Uri, int Width, bool Backdrop), WeakReference<ImageBrush>> PackagedBrushes = new();
 
-    public object Convert(object value, Type t, object p, CultureInfo c)
+    public object Convert(object[] values, Type t, object p, CultureInfo c)
     {
-        if (value is not Movie m) return Brushes.Transparent;
-        return TryCreatePosterBrush(m.PosterUrl, 384)
+        if (values[0] is not Movie m || values[1] is not int width) return Brushes.Transparent;
+        return TryCreatePosterBrush(m.PosterUrl, width)
             ?? Gradient(m.PlaceholderColorHex, new Point(0, 0), new Point(1, 1));
     }
 
@@ -149,7 +149,7 @@ public class PosterBrushConverter : IValueConverter
         b.Freeze();
         return b;
     }
-    public object ConvertBack(object value, Type t, object p, CultureInfo c) => throw new NotSupportedException();
+    public object[] ConvertBack(object value, Type[] t, object p, CultureInfo c) => throw new NotSupportedException();
 }
 
 /// <summary>Poster phủ nền banner, cắt từ phần trên để ưu tiên giữ chủ thể.</summary>

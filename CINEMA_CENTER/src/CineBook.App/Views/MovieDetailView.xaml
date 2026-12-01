@@ -31,7 +31,7 @@
                             <RowDefinition Height="Auto" />
                             <RowDefinition Height="Auto" />
                         </Grid.RowDefinitions>
-                        <ctl:PosterView x:Name="MoviePoster" DataContext="{Binding Movie}" VerticalAlignment="Center" />
+                        <ctl:PosterView x:Name="MoviePoster" DataContext="{Binding Movie}" DecodeWidth="384" VerticalAlignment="Center" />
                         <ctl:CinematicTrailerPlayer x:Name="Trailer" Grid.Column="1" VerticalAlignment="Center" />
                     </Grid>
 

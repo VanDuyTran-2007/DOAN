@@ -1,7 +1,9 @@
 using System.ComponentModel.DataAnnotations;
+using System.Globalization;
 using System.IO;
 using System.Windows.Media;
 using System.Windows.Media.Imaging;
+using CineBook.Helpers;
 using CineBook.Models;
 using CineBook.Navigation;
 using CineBook.Services;
@@ -42,6 +44,9 @@ public sealed partial class AccountViewModel(IAccountService accounts, IAuthServ
     [ObservableProperty, NotifyDataErrorInfo]
     [StringLength(100, ErrorMessage = "Quận / huyện tối đa 100 ký tự.")]
     private string _district = "";
+    [ObservableProperty, NotifyDataErrorInfo]
+    [CustomValidation(typeof(ValidationRules), nameof(ValidationRules.BirthDate))]
+    private string _birthDateInput = "";
     [ObservableProperty] private string? _error;
     [ObservableProperty] private bool _mustSetPassword;
     [ObservableProperty] private int _selectedTab;
@@ -50,6 +55,7 @@ public sealed partial class AccountViewModel(IAccountService accounts, IAuthServ
     public SectionState<AccountVoucher> Vouchers { get; } = new(accounts.GetVouchersAsync);
     public AppState State { get; } = state;
     public bool HasProfile => Profile is not null;
+    public bool CanAddBirthDate => Profile is { BirthDate: null };
     public bool CanChangeAvatar => Profile is { } profile &&
         (profile.AvatarCooldownUntil is null || profile.AvatarCooldownUntil <= DateTimeOffset.UtcNow);
     public bool CanVerify => Profile is { PasswordCheckLocked: false };
@@ -57,6 +63,7 @@ public sealed partial class AccountViewModel(IAccountService accounts, IAuthServ
     partial void OnProfileChanged(AccountProfile? value)
     {
         OnPropertyChanged(nameof(HasProfile));
+        OnPropertyChanged(nameof(CanAddBirthDate));
         OnPropertyChanged(nameof(CanChangeAvatar));
         OnPropertyChanged(nameof(CanVerify));
         OnPropertyChanged(nameof(GoogleLinkLabel));
@@ -102,8 +109,17 @@ public sealed partial class AccountViewModel(IAccountService accounts, IAuthServ
         if (HasErrors) return;
 
         var changes = new AccountChanges(FullName.Trim(), Email.Trim(), Phone.Trim(),
-            OptionalEmail(SecondaryEmail1), OptionalEmail(SecondaryEmail2), City.Trim(), District.Trim());
-        FillEditor(await accounts.SaveAsync(changes, ct));
+            OptionalEmail(SecondaryEmail1), OptionalEmail(SecondaryEmail2), City.Trim(), District.Trim(),
+            CanAddBirthDate && DateOnly.TryParseExact(BirthDateInput.Trim(), "dd/MM/yyyy", CultureInfo.InvariantCulture,
+                DateTimeStyles.None, out var birthDate) ? birthDate : null);
+        var updated = await accounts.SaveAsync(changes, ct);
+        if (changes.BirthDate is not null && updated.BirthDate is null)
+        {
+            Error = "Thông tin khác đã lưu. Máy chủ cần cập nhật để lưu ngày sinh.";
+            return;
+        }
+
+        FillEditor(updated);
         toast.Show("Đã lưu thông tin tài khoản.", ToastKind.Success);
     });
 
@@ -193,6 +209,7 @@ public sealed partial class AccountViewModel(IAccountService accounts, IAuthServ
         SecondaryEmail2 = profile.SecondaryEmail2 ?? "";
         City = profile.City;
         District = profile.District;
+        BirthDateInput = "";
     }
 
     private static string? OptionalEmail(string email) => string.IsNullOrWhiteSpace(email) ? null : email.Trim();
