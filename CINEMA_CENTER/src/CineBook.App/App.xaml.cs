@@ -42,18 +42,26 @@ public partial class App : Application
         var window = _host.Services.GetRequiredService<MainWindow>();
         MainWindow = window;
         window.Show();
+        using var sessionTimeout = new CancellationTokenSource(TimeSpan.FromSeconds(4));
+        await _host.Services.GetRequiredService<ApiAccountService>().RestoreDesktopSessionAsync(sessionTimeout.Token);
         _host.Services.GetRequiredService<MainViewModel>().Start(dev.Page);
         dev.ScheduleScreenshot(window);
     }
 
     private static void ConfigureServices(HostBuilderContext context, IServiceCollection services)
     {
-        services.AddSingleton<HttpClient>(_ => new SessionHttpClient(new HttpClientHandler())
+        services.AddSingleton<HttpClient>(_ =>
         {
-            BaseAddress = TryResolveApiAddress(context.Configuration, out var address) ? address : throw new InvalidOperationException("CineBook API URL is missing."),
-            Timeout = context.Configuration.GetValue<bool>("CineBook:UseSharedApi") ? TimeSpan.FromSeconds(90) : TimeSpan.FromSeconds(15)
+            if (!TryResolveApiAddress(context.Configuration, out var address))
+                throw new InvalidOperationException("CineBook API URL is missing.");
+            return new SessionHttpClient(new HttpClientHandler { AllowAutoRedirect = false }, address)
+            {
+                BaseAddress = address,
+                Timeout = context.Configuration.GetValue<bool>("CineBook:UseSharedApi") ? TimeSpan.FromSeconds(90) : TimeSpan.FromSeconds(15)
+            };
         });
         services.AddSingleton<ApiTransport>();
+        services.AddSingleton<SeatLiveUpdates>();
         services.AddSingleton<ApiCatalogService>();
         services.AddSingleton<IMovieService>(provider => provider.GetRequiredService<ApiCatalogService>());
         services.AddSingleton<ICinemaService>(provider => provider.GetRequiredService<ApiCatalogService>());

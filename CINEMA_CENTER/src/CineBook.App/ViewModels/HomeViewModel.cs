@@ -173,7 +173,6 @@ public partial class HomeViewModel : ViewModelBase
 
     private async Task<IReadOnlyList<Cinema>> LoadNearbyAsync(CancellationToken ct)
     {
-        // TODO-BACKEND: GET /api/cinemas/nearby?lat=&lng=&radiusKm= → List<Cinema> (đã có DistanceKm)
         if (_nearbyCache is null)
         {
             var city = _deviceLocation ?? _state.SelectedCity ?? _location.Cities[0];

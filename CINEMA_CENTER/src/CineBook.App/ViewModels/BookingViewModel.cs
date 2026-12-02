@@ -25,6 +25,8 @@ public partial class BookingViewModel : ViewModelBase
     private readonly IAuthService _auth;
     private readonly INavigationService _nav;
     private readonly IToastService _toast;
+    private readonly SeatLiveUpdates _liveUpdates;
+    private CancellationTokenSource? _seatSubscription;
     private readonly DispatcherTimer _timer = new() { Interval = TimeSpan.FromSeconds(1) };
     private readonly DispatcherTimer _seatRefresh = new() { Interval = TimeSpan.FromSeconds(10) };
     private readonly CancellationTokenSource _page = new();
@@ -34,10 +36,12 @@ public partial class BookingViewModel : ViewModelBase
     private SeatMap? _map;
 
     public BookingViewModel(IShowtimeService showtimes, ISeatService seats, IBookingService bookings, IMovieService movies,
-                            ICinemaService cinemas, IAuthService auth, INavigationService nav, IToastService toast)
+                            ICinemaService cinemas, IAuthService auth, INavigationService nav, IToastService toast,
+                            SeatLiveUpdates liveUpdates)
     {
         _showtimes = showtimes; _seats = seats; _bookings = bookings; _movies = movies; _cinemas = cinemas;
         _auth = auth; _nav = nav; _toast = toast;
+        _liveUpdates = liveUpdates;
         _timer.Tick += (_, _) => OnTick();
         _seatRefresh.Tick += async (_, _) => await RefreshSeatStatusesAsync();
         PropertyChanged += (_, e) => { if (e.PropertyName == nameof(IsBusy)) RefreshState(); }; // IsBusy nằm ở lớp cha
@@ -129,6 +133,7 @@ public partial class BookingViewModel : ViewModelBase
     {
         _isActive = false;
         _page.Cancel();
+        _seatSubscription?.Cancel();
         _seatRefresh.Stop();
         _auth.AuthStateChanged -= OnAuthStateChanged;
         _timer.Stop();
@@ -200,9 +205,38 @@ public partial class BookingViewModel : ViewModelBase
 
     partial void OnCurrentStepChanged(int value)
     {
-        if (_isActive && value == 2) _seatRefresh.Start();
+        _seatSubscription?.Cancel();
+        if (_isActive && value == 2)
+        {
+            _seatRefresh.Start();
+            if (Showtime is { } showtime) _ = WatchSeatsAsync(showtime.Id);
+        }
         else _seatRefresh.Stop();
         RefreshState();
+    }
+
+    private async Task WatchSeatsAsync(string showtimeId)
+    {
+        using var subscription = CancellationTokenSource.CreateLinkedTokenSource(_page.Token);
+        _seatSubscription = subscription;
+        try
+        {
+            await _liveUpdates.WatchAsync(showtimeId, async () =>
+            {
+                if (!subscription.IsCancellationRequested)
+                    await (await _seatRefresh.Dispatcher.InvokeAsync(RefreshSeatStatusesAsync));
+            }, subscription.Token);
+        }
+        catch (Exception) when (subscription.IsCancellationRequested) { }
+        catch (Exception ex)
+        {
+            // The timer in the seat picker continues to refresh if the hub is unavailable.
+            System.Diagnostics.Trace.TraceWarning("Seat hub unavailable: {0}", ex.GetType().Name);
+        }
+        finally
+        {
+            if (ReferenceEquals(_seatSubscription, subscription)) _seatSubscription = null;
+        }
     }
 
     private void UpdateSteps()

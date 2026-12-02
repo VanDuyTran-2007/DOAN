@@ -1,4 +1,6 @@
 using System.Data;
+using System.Security.Cryptography;
+using System.Text;
 using CineBook.Api.Data;
 using CineBook.Models;
 using Microsoft.EntityFrameworkCore;
@@ -11,7 +13,7 @@ using SeatHold = CineBook.Api.Data.SeatHold;
 
 namespace CineBook.Api.Services;
 
-public sealed class ReservationService(CineBookDbContext db)
+public sealed class ReservationService(CineBookDbContext db, SeatUpdates updates, TicketPricing pricing)
 {
     public async Task<object> GetSeatMapAsync(string id, CancellationToken ct)
     {
@@ -49,11 +51,15 @@ public sealed class ReservationService(CineBookDbContext db)
         var now = DateTime.UtcNow;
         if (showtime.StartTimeUtc <= now)
             throw new ServiceException(409, "Suất chiếu đã bắt đầu.");
-        if (await SeatsFor(showtime).CountAsync(s => s.IsAvailable && seatIds.Contains(s.Id), ct) != seatIds.Count)
+        var seats = await SeatsFor(showtime).ToListAsync(ct);
+        var selected = seatIds.ToHashSet(StringComparer.Ordinal);
+        if (seats.Count(s => s.IsAvailable && selected.Contains(s.Id)) != seatIds.Count)
             throw new ServiceException(422, "Có ghế không hợp lệ hoặc không thuộc phòng chiếu.");
-        if (await ActiveBookings(id).AnyAsync(s => seatIds.Contains(s.SeatId), ct) ||
-            await ActiveHolds(id, now).AnyAsync(s => seatIds.Contains(s.SeatId), ct))
+        var occupied = await ActiveBookings(id).Select(s => s.SeatId)
+            .Union(ActiveHolds(id, now).Select(s => s.SeatId)).ToHashSetAsync(ct);
+        if (selected.Overlaps(occupied))
             throw new ServiceException(409, "Một hoặc nhiều ghế đã được giữ hoặc đặt.");
+        EnsureNoSingleGap(seats, selected, occupied);
 
         // Database cascade removes expired hold rows and their seat rows in the same transaction.
         await db.SeatHolds.Where(h => h.ShowtimeId == id && h.ExpiresAtUtc <= now).ExecuteDeleteAsync(ct);
@@ -68,6 +74,7 @@ public sealed class ReservationService(CineBookDbContext db)
         }));
         await db.SaveChangesAsync(ct);
         await transaction.CommitAsync(ct);
+        await updates.NotifyAsync(id);
         return new { hold.HoldId, ExpiresAt = Utc(hold.ExpiresAtUtc) };
     }
 
@@ -78,26 +85,37 @@ public sealed class ReservationService(CineBookDbContext db)
         if (showtimeId is null) return;
         await using var transaction = await db.Database.BeginTransactionAsync(IsolationLevel.ReadCommitted, ct);
         await LockShowtimeAsync(showtimeId, ct);
-        await db.SeatHolds.Where(h => h.HoldId == holdId && h.UserId == userId).ExecuteDeleteAsync(ct);
+        var removed = await db.SeatHolds.Where(h => h.HoldId == holdId && h.UserId == userId).ExecuteDeleteAsync(ct);
         await transaction.CommitAsync(ct);
+        if (removed != 0) await updates.NotifyAsync(showtimeId);
     }
 
     public Task<List<Combo>> GetCombosAsync(CancellationToken ct) =>
         db.Combos.AsNoTracking().OrderBy(c => c.Price).ToListAsync(ct);
 
     public async Task<object> CreateAsync(string userId, string showtimeId, string holdId,
-        IReadOnlyList<string> seatIds, IReadOnlyDictionary<string, int> quantities, CancellationToken ct)
+        IReadOnlyList<string> seatIds, IReadOnlyDictionary<string, int> quantities, string? requestKey, CancellationToken ct)
     {
-        if (string.IsNullOrWhiteSpace(holdId) || seatIds.Count is < 1 or > 8 || quantities.Count > 30 ||
+        if (string.IsNullOrWhiteSpace(holdId) || seatIds.Count is < 1 or > 8 || seatIds.Distinct().Count() != seatIds.Count || quantities.Count > 30 ||
             quantities.Values.Any(q => q is < 1 or > 10))
             throw new ServiceException(422, "Thông tin đặt vé không hợp lệ.");
+        if (requestKey is not null && (requestKey.Length is < 1 or > 128 ||
+            requestKey.Any(c => !char.IsAsciiLetterOrDigit(c) && c is not ('-' or '_' or '.'))))
+            throw new ServiceException(400, "Idempotency-Key không hợp lệ.");
+        // A client key identifies one order per user. Keep the hold ID on the order for payment.
+        var requestId = Convert.ToHexStringLower(SHA256.HashData(Encoding.UTF8.GetBytes($"{userId}\n{requestKey ?? holdId}")))[..32];
 
         await using var transaction = await db.Database.BeginTransactionAsync(IsolationLevel.ReadCommitted, ct);
         var showtime = await LockShowtimeAsync(showtimeId, ct);
-        var existing = await db.Bookings.AsNoTracking().FirstOrDefaultAsync(
-            b => b.UserId == userId && b.ShowtimeId == showtimeId && b.IdempotencyKey == holdId, ct);
+        var existing = await db.Bookings.AsNoTracking().SingleOrDefaultAsync(b => b.Id == requestId, ct)
+            ?? await db.Bookings.AsNoTracking().FirstOrDefaultAsync(
+                b => b.UserId == userId && b.ShowtimeId == showtimeId && b.IdempotencyKey == holdId, ct);
         if (existing is not null)
         {
+            if (existing.UserId != userId || existing.ShowtimeId != showtimeId || existing.IdempotencyKey != holdId)
+                throw new ServiceException(409, "Idempotency-Key đã được dùng cho đơn khác.");
+            if (existing.Id != requestId && requestKey is not null && requestKey != holdId)
+                throw new ServiceException(409, "Lượt giữ ghế đã có đơn dùng khóa khác.");
             var savedSeats = await BookingSeats(existing.Id).ToListAsync(ct);
             var savedCombos = await db.BookingCombos.Where(c => c.BookingId == existing.Id)
                 .ToDictionaryAsync(c => c.ComboId, c => c.Qty, ct);
@@ -123,7 +141,7 @@ public sealed class ReservationService(CineBookDbContext db)
 
         var tier = await db.Users.Where(u => u.Id == userId).Select(u => u.MemberTier).SingleAsync(ct);
         var subtotal = seats.Sum(s => Price(showtime, s)) + combos.Sum(c => c.Price * quantities[c.Id]);
-        var id = Guid.NewGuid().ToString("N");
+        var id = requestId;
         var booking = new Booking { Id = id, Code = "CB" + id[..12].ToUpperInvariant(), UserId = userId,
             ShowtimeId = showtimeId, IdempotencyKey = holdId, Status = "Pending",
             CreatedAtUtc = now, ExpiresAtUtc = hold.ExpiresAtUtc,
@@ -133,7 +151,11 @@ public sealed class ReservationService(CineBookDbContext db)
             SeatId = s.Id, Price = Price(showtime, s), IsActive = false }));
         db.BookingCombos.AddRange(combos.Select(c => new BookingCombo { BookingId = id,
             ComboId = c.Id, Qty = quantities[c.Id], UnitPrice = c.Price }));
-        await db.SaveChangesAsync(ct);
+        try { await db.SaveChangesAsync(ct); }
+        catch (DbUpdateException ex) when (AccountAuthenticationService.IsDuplicateContact(ex))
+        {
+            throw new ServiceException(409, "Idempotency-Key đã được dùng cho đơn khác.");
+        }
         await transaction.CommitAsync(ct);
         return Map(booking, showtime, seats);
     }
@@ -161,11 +183,15 @@ public sealed class ReservationService(CineBookDbContext db)
         if (!ids.ToHashSet().SetEquals(held) || await ActiveBookings(showtimeId).AnyAsync(s => ids.Contains(s.SeatId), ct))
             throw new ServiceException(409, "Ghế đã hết chỗ hoặc không còn được giữ.");
 
-        booking.Status = "Paid";
+        if (await db.Bookings.Where(b => b.Id == id && b.Status == "Pending" && b.ExpiresAtUtc > now)
+            .ExecuteUpdateAsync(set => set.SetProperty(b => b.Status, "Paid"), ct) != 1)
+            throw new ServiceException(409, "Đơn đặt vé đã hết hạn.");
         await db.BookingSeats.Where(s => s.BookingId == id).ExecuteUpdateAsync(update => update.SetProperty(s => s.IsActive, true), ct);
         db.SeatHolds.Remove(hold);
         await db.SaveChangesAsync(ct);
         await transaction.CommitAsync(ct);
+        await updates.NotifyAsync(showtimeId);
+        booking.Status = "Paid";
         return Map(booking, showtime, seats);
     }
 
@@ -219,10 +245,32 @@ public sealed class ReservationService(CineBookDbContext db)
     {
         "VIP" => "Vip", "COUPLE" or "SWEETBOX" => "Couple", _ => "Standard"
     };
-    private static decimal Price(Showtime showtime, Seat seat) => SeatKind(seat) switch
+    private static void EnsureNoSingleGap(IEnumerable<Seat> seats, HashSet<string> selected, HashSet<string> occupied)
     {
-        "Vip" => showtime.BasePrice + 25_000, "Couple" => showtime.BasePrice * 2 + 10_000, _ => showtime.BasePrice
-    };
+        bool Taken(Seat seat) => !seat.IsAvailable || occupied.Contains(seat.Id) || selected.Contains(seat.Id);
+        foreach (var row in seats.GroupBy(s => s.Row))
+        {
+            var ordered = row.OrderBy(s => s.GridColumn).ToArray();
+            for (var i = 1; i < ordered.Length - 1; i++)
+            {
+                var left = ordered[i - 1];
+                var gap = ordered[i];
+                var right = ordered[i + 1];
+                if (left.GridColumn + left.ColumnSpan == gap.GridColumn && gap.GridColumn + gap.ColumnSpan == right.GridColumn &&
+                    !Taken(gap) && Taken(left) && Taken(right) && (selected.Contains(left.Id) || selected.Contains(right.Id)))
+                    throw new ServiceException(422, $"Không để trống một ghế lẻ ({gap.Row}{gap.Number}).");
+            }
+        }
+    }
+
+    private decimal Price(Showtime showtime, Seat seat)
+    {
+        var price = pricing.BasePrice(showtime);
+        return SeatKind(seat) switch
+        {
+            "Vip" => price + 25_000, "Couple" => price * 2 + 10_000, _ => price
+        };
+    }
     private static DateTimeOffset Utc(DateTime date) => new(DateTime.SpecifyKind(date, DateTimeKind.Utc));
     private static object Map(Booking booking, Showtime showtime, IEnumerable<Seat> seats) => new
     {

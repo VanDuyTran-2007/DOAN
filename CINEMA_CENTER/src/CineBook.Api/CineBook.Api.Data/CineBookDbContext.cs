@@ -31,6 +31,7 @@ public class CineBookDbContext : DbContext
 	public DbSet<BookingCombo> BookingCombos => Set<BookingCombo>();
 	public DbSet<Voucher> Vouchers => Set<Voucher>();
 	public DbSet<ExternalLogin> ExternalLogins => Set<ExternalLogin>();
+	public DbSet<DesktopSession> DesktopSessions => Set<DesktopSession>();
 
 	public CineBookDbContext(DbContextOptions<CineBookDbContext> options)
 		: base(options)
@@ -47,6 +48,8 @@ public class CineBookDbContext : DbContext
 	{
 		if (postgres)
 			modelBuilder.HasDefaultSchema("cinebook");
+		else
+			modelBuilder.Entity<Showtime>().ToTable("Showtimes", table => table.UseSqlOutputClause(false));
 
 		modelBuilder.Entity<SeatHoldSeat>().HasKey((SeatHoldSeat x) => new { x.HoldId, x.SeatId });
 		modelBuilder.Entity<SeatHoldSeat>().HasOne<SeatHold>().WithMany()
@@ -76,6 +79,17 @@ public class CineBookDbContext : DbContext
 		external.Property(x => x.Subject).HasMaxLength(255).UseCollation(postgres ? "C" : "Latin1_General_100_BIN2");
 		external.HasIndex(x => new { x.UserId, x.Provider }).IsUnique();
 		external.HasOne(x => x.User).WithMany().HasForeignKey(x => x.UserId);
+
+		var session = modelBuilder.Entity<DesktopSession>();
+		session.Property(x => x.RefreshHash).HasMaxLength(64);
+		session.HasOne<User>().WithMany().HasForeignKey(x => x.UserId);
+		session.HasIndex(x => x.ExpiresAtUtc);
+
+		var cinema = modelBuilder.Entity<Cinema>();
+		cinema.Property(c => c.ExternalId).HasMaxLength(128);
+		cinema.HasIndex(c => c.BrandId);
+		cinema.HasIndex(c => new { c.BrandId, c.ExternalId }).IsUnique()
+			.HasFilter(postgres ? "\"ExternalId\" IS NOT NULL" : "[ExternalId] IS NOT NULL");
 
 		foreach (var property in modelBuilder.Model.GetEntityTypes().SelectMany(entity => entity.GetProperties()))
 		{

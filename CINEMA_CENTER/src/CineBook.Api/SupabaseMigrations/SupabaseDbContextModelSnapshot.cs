@@ -186,6 +186,10 @@ namespace CineBook.Api.SupabaseMigrations
                         .IsRequired()
                         .HasColumnType("text");
 
+                    b.Property<string>("ExternalId")
+                        .HasMaxLength(128)
+                        .HasColumnType("character varying(128)");
+
                     b.Property<double>("Latitude")
                         .HasColumnType("double precision");
 
@@ -199,6 +203,10 @@ namespace CineBook.Api.SupabaseMigrations
                     b.HasKey("Id");
 
                     b.HasIndex("BrandId");
+
+                    b.HasIndex("BrandId", "ExternalId")
+                        .IsUnique()
+                        .HasFilter("\"ExternalId\" IS NOT NULL");
 
                     b.ToTable("Cinemas", "cinebook");
                 });
@@ -228,6 +236,37 @@ namespace CineBook.Api.SupabaseMigrations
                     b.HasKey("Id");
 
                     b.ToTable("Combos", "cinebook");
+                });
+
+            modelBuilder.Entity("CineBook.Api.Data.DesktopSession", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid");
+
+                    b.Property<DateTime>("ExpiresAtUtc")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<string>("RefreshHash")
+                        .IsRequired()
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)");
+
+                    b.Property<string>("UserId")
+                        .IsRequired()
+                        .HasMaxLength(128)
+                        .HasColumnType("character varying(128)");
+
+                    b.Property<Guid>("UserVersion")
+                        .HasColumnType("uuid");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("ExpiresAtUtc");
+
+                    b.HasIndex("UserId");
+
+                    b.ToTable("DesktopSessions", "cinebook");
                 });
 
             modelBuilder.Entity("CineBook.Api.Data.ExternalLogin", b =>
@@ -461,6 +500,7 @@ namespace CineBook.Api.SupabaseMigrations
                         .HasColumnType("text");
 
                     b.Property<DateOnly?>("BirthDate")
+                        .IsConcurrencyToken()
                         .HasColumnType("date");
 
                     b.Property<string>("City")
@@ -611,6 +651,15 @@ namespace CineBook.Api.SupabaseMigrations
                         .IsRequired();
 
                     b.Navigation("Brand");
+                });
+
+            modelBuilder.Entity("CineBook.Api.Data.DesktopSession", b =>
+                {
+                    b.HasOne("CineBook.Api.Data.User", null)
+                        .WithMany()
+                        .HasForeignKey("UserId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
                 });
 
             modelBuilder.Entity("CineBook.Api.Data.ExternalLogin", b =>

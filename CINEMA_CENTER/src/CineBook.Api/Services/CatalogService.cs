@@ -1,10 +1,11 @@
 using CineBook.Api.Data;
+using CineBook.Services;
 using CineBook.Services.Mock;
 using Microsoft.EntityFrameworkCore;
 
 namespace CineBook.Api.Services;
 
-public sealed class CatalogService(CineBookDbContext db)
+public sealed class CatalogService(CineBookDbContext db, TicketPricing pricing)
 {
     private static readonly IReadOnlyDictionary<string, Models.Movie> DemoMovieDetails =
         MockData.Movies.ToDictionary(movie => movie.Id);
@@ -17,6 +18,47 @@ public sealed class CatalogService(CineBookDbContext db)
 
     public Task<List<Cinema>> CinemasAsync(CancellationToken ct) =>
         db.Cinemas.AsNoTracking().Include(c => c.Brand).ToListAsync(ct);
+
+    public async Task<IEnumerable<object>> NearbyAsync(double lat, double lng, double radiusKm, CancellationToken ct)
+    {
+        if (!double.IsFinite(lat) || !double.IsFinite(lng) || !double.IsFinite(radiusKm) ||
+            lat is < -90 or > 90 || lng is < -180 or > 180 || radiusKm is <= 0 or > 200)
+            throw new ServiceException(400, "Tọa độ hoặc bán kính tìm rạp không hợp lệ.");
+
+        Dictionary<string, double> distances;
+        if (db.Database.IsNpgsql())
+        {
+            var nearby = await db.Database.SqlQuery<CinemaDistanceRow>($"""
+                SELECT c."Id", extensions.ST_Distance(
+                    extensions.ST_SetSRID(extensions.ST_MakePoint(c."Longitude", c."Latitude"), 4326)::extensions.geography,
+                    extensions.ST_SetSRID(extensions.ST_MakePoint({lng}, {lat}), 4326)::extensions.geography) / 1000 AS "DistanceKm"
+                FROM cinebook."Cinemas" c
+                WHERE extensions.ST_DWithin(
+                    extensions.ST_SetSRID(extensions.ST_MakePoint(c."Longitude", c."Latitude"), 4326)::extensions.geography,
+                    extensions.ST_SetSRID(extensions.ST_MakePoint({lng}, {lat}), 4326)::extensions.geography, {radiusKm * 1000})
+                """).ToListAsync(ct);
+            distances = nearby.ToDictionary(c => c.Id, c => c.DistanceKm);
+        }
+        else
+        {
+            var coordinates = await db.Cinemas.Select(c => new { c.Id, c.Latitude, c.Longitude }).ToListAsync(ct);
+            distances = coordinates.Select(c => (c.Id, Distance: CinemaDistance.Kilometers(lat, lng, c.Latitude, c.Longitude)))
+                .Where(c => c.Distance <= radiusKm).ToDictionary(c => c.Id, c => c.Distance);
+        }
+
+        var ids = distances.Keys.ToArray();
+        var cinemas = await db.Cinemas.AsNoTracking().Include(c => c.Brand).Where(c => ids.Contains(c.Id)).ToListAsync(ct);
+        return cinemas.OrderBy(c => distances[c.Id]).Select(c => new
+        {
+            c.Id, c.BrandId, c.Name, c.Address, c.City, c.District, c.Latitude, c.Longitude, c.Brand, DistanceKm = distances[c.Id]
+        });
+    }
+
+    private sealed class CinemaDistanceRow
+    {
+        public string Id { get; set; } = "";
+        public double DistanceKm { get; set; }
+    }
 
     public async Task<IEnumerable<object>> MoviesAtCinemaAsync(string id, CancellationToken ct)
     {
@@ -65,11 +107,11 @@ public sealed class CatalogService(CineBookDbContext db)
         };
     }
 
-    private static object Map(Showtime showtime) => new
+    private object Map(Showtime showtime) => new
     {
         showtime.Id, showtime.MovieId, CinemaId = showtime.Auditorium?.CinemaId ?? "",
         showtime.AuditoriumId, AuditoriumName = showtime.Auditorium?.Name ?? "",
         StartTime = new DateTimeOffset(DateTime.SpecifyKind(showtime.StartTimeUtc, DateTimeKind.Utc)).ToOffset(TimeSpan.FromHours(7)),
-        showtime.Format, showtime.Language, showtime.BasePrice
+        showtime.Format, showtime.Language, BasePrice = pricing.BasePrice(showtime)
     };
 }

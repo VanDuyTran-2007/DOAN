@@ -56,10 +56,8 @@ public sealed class ApiCatalogService(ApiTransport api) : IMovieService, ICinema
 
     public async Task<IReadOnlyList<Cinema>> GetNearbyAsync(double lat, double lng, double radiusKm, CancellationToken ct = default)
     {
-        var cinemas = await api.GetAsync<Cinema[]>("api/cinemas", ct);
-        foreach (var cinema in cinemas)
-            cinema.DistanceKm = CinemaDistance.Kilometers(lat, lng, cinema.Latitude, cinema.Longitude);
-        return cinemas.Where(c => c.DistanceKm <= radiusKm).OrderBy(c => c.DistanceKm).ToArray();
+        var path = FormattableString.Invariant($"api/cinemas/nearby?lat={lat}&lng={lng}&radiusKm={radiusKm}");
+        return await api.GetAsync<Cinema[]>(path, ct);
     }
 
     public async Task<IReadOnlyList<Movie>> GetMoviesAtCinemaAsync(string id, CancellationToken ct = default) =>

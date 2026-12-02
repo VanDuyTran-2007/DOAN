@@ -53,8 +53,26 @@ internal static class DemoDataSeeder
 
     internal static DateOnly CinemaToday() => DateOnly.FromDateTime(DateTimeOffset.UtcNow.ToOffset(MockData.VnOffset).Date);
 
-    internal static Task AddShowtimesAsync(CineBookDbContext db, DateOnly today, CancellationToken ct) =>
-        AddMissingAsync(db.Showtimes, BuildShowtimes(today), showtime => showtime.Id, ct);
+    internal static async Task AddShowtimesAsync(CineBookDbContext db, DateOnly today, CancellationToken ct)
+    {
+        var start = new DateTimeOffset(today.ToDateTime(TimeOnly.MinValue), MockData.VnOffset).UtcDateTime;
+        var end = start.AddDays(ScheduleDays);
+        var existing = await db.Showtimes.AsNoTracking()
+            .Where(s => s.StartTimeUtc < end && s.EndTimeUtc > start).ToListAsync(ct);
+        var byRoom = existing.ToLookup(s => s.AuditoriumId)
+            .ToDictionary(group => group.Key, group => group.ToList());
+        var ids = existing.Select(s => s.Id).ToHashSet(StringComparer.Ordinal);
+        foreach (var candidate in BuildShowtimes(today))
+        {
+            if (!ids.Add(candidate.Id)) continue;
+            if (!byRoom.TryGetValue(candidate.AuditoriumId, out var schedule))
+                byRoom[candidate.AuditoriumId] = schedule = [];
+            if (schedule.Any(s => candidate.StartTimeUtc < s.EndTimeUtc && s.StartTimeUtc < candidate.EndTimeUtc))
+                continue;
+            schedule.Add(candidate);
+            db.Showtimes.Add(candidate);
+        }
+    }
 
     private static IEnumerable<Seat> BuildSeats(Auditorium room)
     {

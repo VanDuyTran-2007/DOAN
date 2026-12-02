@@ -26,7 +26,11 @@ public sealed class ApiAccountService : IAuthService, IAccountService, ISocialAu
         client = api.Http;
         this.state = state;
         this.locations = locations;
-        api.SessionExpired += () => SetCurrentUser(null);
+        api.SessionExpired += () =>
+        {
+            if (client is SessionHttpClient session) session.ClearCookie();
+            SetCurrentUser(null);
+        };
     }
 
     public User? CurrentUser { get; private set; }
@@ -50,6 +54,7 @@ public sealed class ApiAccountService : IAuthService, IAccountService, ISocialAu
         SetCurrentUser(result.User);
         if (result.Success && result.User is not null)
         {
+            await ExchangeDesktopSessionAsync(ct);
             // Lỗi tải tùy chọn địa phương không làm mất phiên đăng nhập thành công.
             try { ApplyPreferredCity(await GetProfileAsync(ct)); }
             catch (Exception ex) when (ex is HttpRequestException or CineBookApiException or TaskCanceledException) { }
@@ -88,7 +93,10 @@ public sealed class ApiAccountService : IAuthService, IAccountService, ISocialAu
 
                 SetCurrentUser(user);
                 if (!user.RequiresPasswordSetup)
+                {
+                    await ExchangeDesktopSessionAsync(token);
                     _ = LoadSocialProfileAsync(user, _avatarRevision);
+                }
             }
             return result;
         }
@@ -137,6 +145,33 @@ public sealed class ApiAccountService : IAuthService, IAccountService, ISocialAu
         Convert.ToBase64String(bytes).TrimEnd('=').Replace('+', '-').Replace('/', '_');
 
     private sealed record ExternalLaunch(Guid Flow, string BrowserPath);
+
+    internal async Task RestoreDesktopSessionAsync(CancellationToken ct)
+    {
+        if (client is not SessionHttpClient { HasSavedSession: true }) return;
+        try
+        {
+            using var response = await client.GetAsync("api/auth/desktop-session/me", ct);
+            await api.CheckAsync(response, ct);
+            var user = await ApiTransport.ReadAsync<User>(response, ct);
+            SetCurrentUser(user);
+            if (!user.RequiresPasswordSetup) _ = LoadSocialProfileAsync(user, _avatarRevision);
+        }
+        catch (Exception ex) when (ex is HttpRequestException or CineBookApiException or JsonException or OperationCanceledException)
+        {
+            // A subsequent sign-in can establish a fresh desktop session.
+        }
+    }
+
+    private async Task ExchangeDesktopSessionAsync(CancellationToken ct)
+    {
+        if (client is not SessionHttpClient session) return;
+        try { await session.ExchangeAsync(ct); }
+        catch (Exception ex) when (ex is HttpRequestException or JsonException or OperationCanceledException)
+        {
+            // Older API deployments still use the session cookie.
+        }
+    }
 
     public async Task SignOutAsync(CancellationToken ct = default)
     {
@@ -256,6 +291,7 @@ public sealed class ApiAccountService : IAuthService, IAccountService, ISocialAu
         using var response = await client.PutAsJsonAsync("api/account/password",
             new { currentPassword = current, newPassword = next, confirmation }, ct);
         await api.CheckAsync(response, ct);
+        await ExchangeDesktopSessionAsync(ct);
     }
 
     public async Task SetInitialPasswordAsync(string next, string confirmation, CancellationToken ct)
@@ -264,6 +300,7 @@ public sealed class ApiAccountService : IAuthService, IAccountService, ISocialAu
             new { newPassword = next, confirmation }, ct);
         await api.CheckAsync(response, ct);
         SetCurrentUser(await ApiTransport.ReadAsync<User>(response, ct));
+        await ExchangeDesktopSessionAsync(ct);
     }
 
     private void ApplyPreferredCity(AccountProfile profile)
@@ -287,10 +324,25 @@ public sealed class ApiAccountService : IAuthService, IAccountService, ISocialAu
 
 }
 
-internal sealed class SessionHttpClient(HttpClientHandler handler) : HttpClient(handler)
+internal sealed class SessionHttpClient : HttpClient
 {
+    private readonly HttpClientHandler handler;
+    private readonly DesktopSessionHandler desktop;
+
+    internal SessionHttpClient(HttpClientHandler handler, Uri origin) : this(handler, new DesktopSessionHandler(origin, handler)) { }
+
+    private SessionHttpClient(HttpClientHandler handler, DesktopSessionHandler desktop) : base(desktop)
+    {
+        this.handler = handler;
+        this.desktop = desktop;
+    }
+
+    internal Task ExchangeAsync(CancellationToken ct) => desktop.ExchangeAsync(this, ct);
+    internal bool HasSavedSession => desktop.HasSavedSession;
+
     public void ClearCookie()
     {
+        desktop.Clear();
         foreach (Cookie cookie in handler.CookieContainer.GetAllCookies())
             cookie.Expired = true;
     }

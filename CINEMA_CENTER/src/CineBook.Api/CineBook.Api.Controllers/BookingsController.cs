@@ -15,9 +15,10 @@ public sealed class BookingsController(ReservationService reservations, IConfigu
     public async Task<IActionResult> GetCombos(CancellationToken ct) => Ok(await reservations.GetCombosAsync(ct));
 
     [HttpPost("bookings")]
-    public async Task<IActionResult> CreateBooking(CreateBookingDto request, CancellationToken ct) =>
+    public async Task<IActionResult> CreateBooking(CreateBookingDto request,
+        [FromHeader(Name = "Idempotency-Key")] string? requestKey, CancellationToken ct) =>
         Ok(await reservations.CreateAsync(User.FindFirstValue(ClaimTypes.NameIdentifier)!, request.ShowtimeId,
-            request.HoldId, request.SeatIds, request.Combos ?? [], ct));
+            request.HoldId, request.SeatIds, request.Combos ?? [], requestKey, ct));
 
     [HttpPost("bookings/{bookingId}/pay")]
     public async Task<IActionResult> ConfirmPayment(string bookingId, ConfirmPaymentDto request, CancellationToken ct)
