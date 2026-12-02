@@ -71,7 +71,7 @@
             </StackPanel>
 
             <Grid>
-                <TextBlock Text="Cần thanh toán" VerticalAlignment="Center" FontWeight="SemiBold" />
+                <TextBlock Text="Tạm tính" VerticalAlignment="Center" FontWeight="SemiBold" />
                 <TextBlock Text="{Binding GrandTotal, Converter={StaticResource Money}}" HorizontalAlignment="Right" FontSize="22" FontWeight="Bold" Foreground="{StaticResource AccentGold}" />
             </Grid>
 

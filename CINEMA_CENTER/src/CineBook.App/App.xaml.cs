@@ -65,8 +65,7 @@ public partial class App : Application
         services.AddSingleton<IAuthService>(provider => provider.GetRequiredService<ApiAccountService>());
         services.AddSingleton<IAccountService>(provider => provider.GetRequiredService<ApiAccountService>());
         services.AddSingleton<ISocialAuthService>(provider => provider.GetRequiredService<ApiAccountService>());
-        // TODO-BACKEND: MockLocationService → WindowsLocationService (hoặc giữ mock nếu chỉ cần chọn thành phố)
-        services.AddSingleton<ILocationService, MockLocationService>();
+        services.AddSingleton<ILocationService, WindowsLocationService>();
 
         // ---- Hạ tầng frontend (backend không cần đụng) ----
         services.AddSingleton<AppState>();

@@ -86,8 +86,7 @@ public interface IBookingService
 
 public interface ILocationService
 {
-    // TODO-BACKEND: (tuỳ chọn) GET /api/geo/resolve?ip= nếu muốn định vị theo IP. Hiện lấy qua GPS/Windows Location trên client.
-    // Trả null nếu người dùng từ chối quyền vị trí → UI cho chọn thành phố thủ công.
+    // Trả null khi Windows không cung cấp vị trí trong vùng hỗ trợ. Người dùng có thể chọn thành phố thủ công.
     Task<GeoLocation?> GetCurrentLocationAsync(CancellationToken ct = default);
     IReadOnlyList<GeoLocation> Cities { get; }
 }

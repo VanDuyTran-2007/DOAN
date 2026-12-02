@@ -1,3 +1,4 @@
+using System.Net.Http;
 using System.Net.Http.Json;
 using CineBook.Models;
 using CineBook.Services.Interfaces;
@@ -21,8 +22,14 @@ public sealed class ApiReservationService(ApiTransport api) : ISeatService, IBoo
     public async Task<IReadOnlyList<Combo>> GetCombosAsync(CancellationToken ct = default) =>
         await api.GetAsync<Combo[]>("api/combos", ct);
 
-    public Task<Booking> CreateBookingAsync(CreateBookingRequest request, CancellationToken ct = default) =>
-        PostAsync<Booking>("api/bookings", request, ct);
+    public async Task<Booking> CreateBookingAsync(CreateBookingRequest request, CancellationToken ct = default)
+    {
+        using var message = new HttpRequestMessage(HttpMethod.Post, "api/bookings") { Content = JsonContent.Create(request) };
+        message.Headers.Add("Idempotency-Key", request.HoldId);
+        using var response = await api.Http.SendAsync(message, ct);
+        await api.CheckAsync(response, ct);
+        return await ApiTransport.ReadAsync<Booking>(response, ct);
+    }
 
     public Task<PaymentResult> ConfirmPaymentAsync(string id, PaymentMethod method, CancellationToken ct = default) =>
         PostAsync<PaymentResult>($"api/bookings/{Uri.EscapeDataString(id)}/pay", new { method = method.ToString() }, ct);
