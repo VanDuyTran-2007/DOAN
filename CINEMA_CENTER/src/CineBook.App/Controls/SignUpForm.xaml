@@ -25,7 +25,7 @@
             <StackPanel Grid.Column="2">
                 <TextBlock Text="Ngày sinh (dd/MM/yyyy)" Style="{StaticResource FieldLabel}" />
                 <TextBox x:Name="BirthBox" Text="{Binding SignUp.BirthDate, UpdateSourceTrigger=PropertyChanged}" MaxLength="10"
-                         TextChanged="OnBirthDateChanged" InputScope="Digits"
+                         h:FormField.FormatBirthDate="True" InputScope="Digits"
                          h:FormField.HasInput="{Binding SignUp.BirthDate, Converter={StaticResource NotEmpty}}" />
                 <TextBox Style="{StaticResource CopyableFieldError}" Text="{Binding (Validation.Errors)[0].ErrorContent, ElementName=BirthBox, Mode=OneWay}" />
             </StackPanel>

@@ -18,6 +18,7 @@ public sealed partial class AccountViewModel(IAccountService accounts, IAuthServ
     : ViewModelBase
 {
     private CancellationTokenSource? _page;
+    private bool _returnToBooking;
 
     [ObservableProperty] private AccountProfile? _profile;
     [ObservableProperty, NotifyDataErrorInfo]
@@ -80,6 +81,7 @@ public sealed partial class AccountViewModel(IAccountService accounts, IAuthServ
     public override async Task OnNavigatedToAsync(object? parameter)
     {
         _page = new CancellationTokenSource();
+        _returnToBooking = parameter is BookingArgs;
         MustSetPassword = auth.CurrentUser?.RequiresPasswordSetup == true;
         if (MustSetPassword) SelectedTab = 1;
         await ReloadAsync();
@@ -164,6 +166,11 @@ public sealed partial class AccountViewModel(IAccountService accounts, IAuthServ
             if (Profile is { } profile) Profile = profile with { RequiresPasswordSetup = false };
             saved = true;
             toast.Show("Đã đặt mật khẩu cho tài khoản CineBook.", ToastKind.Success);
+            if (_returnToBooking)
+            {
+                if (!ct.IsCancellationRequested) navigation.GoBack();
+                return;
+            }
             await Vouchers.LoadAsync();
         });
         return saved;

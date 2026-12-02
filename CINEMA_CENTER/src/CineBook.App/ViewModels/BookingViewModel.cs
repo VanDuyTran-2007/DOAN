@@ -134,8 +134,12 @@ public partial class BookingViewModel : ViewModelBase
         catch (Exception ex) { LoadError = ex.Message; }
         finally { IsBusy = false; RefreshState(); }
 
-        // Dev/QA: nhảy thẳng tới bước chỉ định (không dùng ở luồng thật).
-        if (args is { Step: >= 2 } && LoadError is null)
+        if (args?.SelectedSeatIds is { } selectedIds && LoadError is null)
+        {
+            await OpenSeatsWithSelectionAsync(selectedIds);
+        }
+        // Dev/QA: nhảy thẳng tới bước chỉ định.
+        else if (args is { Step: >= 2 } && LoadError is null)
         {
             await GoToSeatsAsync();
             foreach (var label in (args.DevSeats ?? "").Split(',', StringSplitOptions.RemoveEmptyEntries))
@@ -303,6 +307,25 @@ public partial class BookingViewModel : ViewModelBase
         finally { IsBusy = false; IsSeatMapLoading = false; }
     }
 
+    private async Task OpenSeatsWithSelectionAsync(IReadOnlyList<string> selectedIds)
+    {
+        await GoToSeatsAsync();
+        if (!_isActive || CurrentStep != 2) return;
+        var available = Rows.SelectMany(row => row.Seats)
+            .Where(seat => seat.Status == SeatStatus.Available)
+            .ToDictionary(seat => seat.Seat.Id, StringComparer.Ordinal);
+        foreach (var id in selectedIds)
+            if (available.TryGetValue(id, out var seat)) ToggleSeat(seat);
+        if (SelectedSeats.Count < selectedIds.Count)
+            SeatRefreshMessage = "Một số ghế đã chọn không còn trống. CineBook đã giữ lại các lựa chọn còn trống.";
+    }
+
+    private void SignInToResumeSeats(string showtimeId, IReadOnlyList<string> selectedIds)
+    {
+        var resume = new BookingArgs(showtimeId) { SelectedSeatIds = selectedIds };
+        _nav.NavigateTo<AuthViewModel>(resume, backParameter: resume);
+    }
+
     private async Task RefreshSeatStatusesAsync()
     {
         if (!_isActive || CurrentStep != 2 || IsBusy || _hold is not null || _refreshingSeats ||
@@ -317,6 +340,7 @@ public partial class BookingViewModel : ViewModelBase
 
             var statuses = latest.Rows.SelectMany(row => row.Seats).ToDictionary(seat => seat.Id, seat => seat.Status);
             var lostSelection = false;
+            var statusChanged = false;
             foreach (var seat in Rows.SelectMany(row => row.Seats))
             {
                 var status = statuses.GetValueOrDefault(seat.Seat.Id, SeatStatus.Unavailable);
@@ -325,13 +349,17 @@ public partial class BookingViewModel : ViewModelBase
                     if (status == SeatStatus.Available) continue;
                     lostSelection |= SelectedSeats.Remove(seat);
                 }
-                if (seat.Status != status) seat.Status = status;
+                if (seat.Status != status)
+                {
+                    seat.Status = status;
+                    statusChanged = true;
+                }
             }
             SeatRefreshMessage = lostSelection
                 ? "Một số ghế đã chọn vừa được người khác giữ hoặc đặt. Hãy chọn lại."
                 : null;
-            SeatWarning = FindLoneSeatWarning();
-            RefreshState();
+            if (statusChanged) SeatWarning = FindLoneSeatWarning();
+            if (statusChanged || lostSelection) RefreshState();
         }
         catch (OperationCanceledException) when (_page.IsCancellationRequested) { }
         catch (Exception ex) when (ex is CineBookApiException or System.Net.Http.HttpRequestException or
@@ -392,11 +420,12 @@ public partial class BookingViewModel : ViewModelBase
 
     private async Task HoldAndContinueAsync()
     {
-        if (Showtime is null) return;
+        if (Showtime is not { } showtime) return;
+        var selectedIds = SelectedSeats.Select(s => s.Seat.Id).ToArray();
         if (_auth.CurrentUser is null)
         {
             _toast.Show("Hãy đăng nhập để giữ ghế.", ToastKind.Error);
-            _nav.NavigateTo<AuthViewModel>(AuthTab.SignIn);
+            SignInToResumeSeats(showtime.Id, selectedIds);
             return;
         }
 
@@ -408,7 +437,7 @@ public partial class BookingViewModel : ViewModelBase
                 await _seats.ReleaseSeatsAsync(previous.HoldId);
                 ClearHold();
             }
-            var hold = await _seats.HoldSeatsAsync(Showtime.Id, SelectedSeats.Select(s => s.Seat.Id).ToList());
+            var hold = await _seats.HoldSeatsAsync(showtime.Id, selectedIds);
             if (!_isActive)
             {
                 await ReleaseInBackgroundAsync(hold.HoldId);
@@ -427,11 +456,11 @@ public partial class BookingViewModel : ViewModelBase
             if (!_isActive) return;
             _toast.Show(ex.Message, ToastKind.Error);
             ResetSeats();
-            await GoToSeatsAsync();
+            await OpenSeatsWithSelectionAsync(selectedIds);
         }
         catch (CineBookApiException ex) when (ex.StatusCode == System.Net.HttpStatusCode.Unauthorized)
         {
-            if (_isActive) _nav.NavigateTo<AuthViewModel>(AuthTab.SignIn);
+            if (_isActive) SignInToResumeSeats(showtime.Id, selectedIds);
         }
         catch (Exception ex)
         {

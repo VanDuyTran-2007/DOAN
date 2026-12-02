@@ -4,6 +4,7 @@ COPY src/CineBook.Api/CineBook.Api.csproj src/CineBook.Api/
 RUN dotnet restore src/CineBook.Api/CineBook.Api.csproj
 COPY src/CineBook.Api/ src/CineBook.Api/
 COPY src/CineBook.App/Models/Entities.cs src/CineBook.App/Models/Enums.cs src/CineBook.App/Models/MemberPricing.cs src/CineBook.App/Models/
+COPY src/CineBook.App/Services/CinemaDistance.cs src/CineBook.App/Services/
 COPY src/CineBook.App/Services/Mock/MockData.cs src/CineBook.App/Services/Mock/
 RUN dotnet publish src/CineBook.Api/CineBook.Api.csproj --no-restore -c Release -o /publish /p:UseAppHost=false
 

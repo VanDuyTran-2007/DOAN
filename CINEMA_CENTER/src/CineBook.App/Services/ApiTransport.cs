@@ -31,7 +31,10 @@ public sealed class ApiTransport(HttpClient http)
     internal async Task CheckAsync(HttpResponseMessage response, CancellationToken ct)
     {
         if (response.IsSuccessStatusCode) return;
-        if (response.StatusCode == HttpStatusCode.Unauthorized) SessionExpired?.Invoke();
+        // A late response from the signed-out session must not clear the new session.
+        if (response.StatusCode == HttpStatusCode.Unauthorized &&
+            (http is not SessionHttpClient session || session.IsCurrentSession(response.RequestMessage)))
+            SessionExpired?.Invoke();
         throw new CineBookApiException(response.StatusCode, await ReadErrorAsync(response, ct));
     }
 

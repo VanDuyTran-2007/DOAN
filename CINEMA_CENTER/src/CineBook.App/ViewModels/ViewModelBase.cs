@@ -47,10 +47,12 @@ public partial class SectionState<T> : ObservableObject
     {
         _cts?.Cancel();
         _cts = new CancellationTokenSource();
+        var ct = _cts.Token;
         State = LoadState.Loading;
         try
         {
-            var data = await _loader(_cts.Token);
+            var data = await _loader(ct);
+            if (ct.IsCancellationRequested) return;
             Items.Clear();
             foreach (var i in data) Items.Add(i);
             State = Items.Count == 0 ? LoadState.Empty : LoadState.Content;
@@ -58,6 +60,7 @@ public partial class SectionState<T> : ObservableObject
         catch (OperationCanceledException) { }
         catch (Exception ex)
         {
+            if (ct.IsCancellationRequested) return;
             Error = ex.Message;
             State = LoadState.Error;
         }

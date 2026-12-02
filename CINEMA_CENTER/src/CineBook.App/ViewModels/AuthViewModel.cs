@@ -18,6 +18,7 @@ public partial class AuthViewModel : ViewModelBase
     private readonly INavigationService _nav;
     private readonly IToastService _toast;
     private readonly IMovieService _movies;
+    private BookingArgs? _bookingToResume;
 
     public AuthViewModel(IAuthService auth, ISocialAuthService social, INavigationService nav, IToastService toast, IMovieService movies)
     {
@@ -43,6 +44,7 @@ public partial class AuthViewModel : ViewModelBase
 
     public override async Task OnNavigatedToAsync(object? parameter)
     {
+        _bookingToResume = parameter as BookingArgs;
         SelectedTab = parameter is AuthTab.SignUp ? 1 : 0;
         try { WallMovies = await _movies.GetNowShowingAsync(); }
         catch { /* Không có phim: nền chỉ còn gradient */ }
@@ -99,7 +101,11 @@ public partial class AuthViewModel : ViewModelBase
 
     private void LeaveAfterSuccess(User? user)
     {
-        if (user?.RequiresPasswordSetup == true) _nav.NavigateTo<AccountViewModel>();
+        if (user?.RequiresPasswordSetup == true)
+        {
+            if (_bookingToResume is { } booking) _nav.ReplaceWith<AccountViewModel>(booking);
+            else _nav.NavigateTo<AccountViewModel>();
+        }
         else if (_nav.CanGoBack) _nav.GoBack();
         else _nav.NavigateTo<HomeViewModel>();
     }

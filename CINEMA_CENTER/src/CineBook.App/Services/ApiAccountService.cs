@@ -51,12 +51,7 @@ public sealed class ApiAccountService : IAuthService, IAccountService, ISocialAu
                 InvalidCredentials: path == "api/auth/sign-in" && response.StatusCode == HttpStatusCode.Unauthorized);
 
         var result = await ApiTransport.ReadAsync<AuthResult>(response, ct);
-        SetCurrentUser(result.User);
-        if (result.Success && result.User is { RequiresPasswordSetup: false } user)
-        {
-            await ExchangeDesktopSessionAsync(ct);
-            if (ReferenceEquals(CurrentUser, user)) _ = LoadProfileAfterSignInAsync(user, _avatarRevision);
-        }
+        if (result.Success && result.User is { } user) CompleteSignIn(user);
         return result;
     }
 
@@ -89,12 +84,7 @@ public sealed class ApiAccountService : IAuthService, IAccountService, ISocialAu
                 if (result.User is not { } user)
                     return new AuthResult(false, "Máy chủ chưa trả về tài khoản CineBook. Hãy thử đăng nhập lại.", null);
 
-                SetCurrentUser(user);
-                if (!user.RequiresPasswordSetup)
-                {
-                    await ExchangeDesktopSessionAsync(token);
-                    if (ReferenceEquals(CurrentUser, user)) _ = LoadProfileAfterSignInAsync(user, _avatarRevision);
-                }
+                CompleteSignIn(user);
             }
             return result;
         }
@@ -161,15 +151,22 @@ public sealed class ApiAccountService : IAuthService, IAccountService, ISocialAu
         }
     }
 
-    private async Task ExchangeDesktopSessionAsync(CancellationToken ct)
+    private void CompleteSignIn(User user)
+    {
+        if (client is SessionHttpClient session) session.ClearDesktopTokens();
+        SetCurrentUser(user);
+        if (user.RequiresPasswordSetup || !ReferenceEquals(CurrentUser, user)) return;
+        _ = ExchangeDesktopSessionAsync();
+        _ = LoadProfileAfterSignInAsync(user, _avatarRevision);
+    }
+
+    private async Task ExchangeDesktopSessionAsync()
     {
         if (client is not SessionHttpClient session) return;
-        using var timeout = CancellationTokenSource.CreateLinkedTokenSource(ct);
-        timeout.CancelAfter(TimeSpan.FromSeconds(4));
-        try { await session.ExchangeAsync(timeout.Token); }
+        try { await session.ExchangeAsync(CancellationToken.None); }
         catch (Exception ex) when (ex is HttpRequestException or JsonException or OperationCanceledException)
         {
-            // Older API deployments still use the session cookie.
+            Trace.TraceInformation("CineBook desktop token exchange did not finish ({0}).", ex.GetType().Name);
         }
     }
 
@@ -291,7 +288,8 @@ public sealed class ApiAccountService : IAuthService, IAccountService, ISocialAu
         using var response = await client.PutAsJsonAsync("api/account/password",
             new { currentPassword = current, newPassword = next, confirmation }, ct);
         await api.CheckAsync(response, ct);
-        await ExchangeDesktopSessionAsync(ct);
+        if (client is SessionHttpClient session) session.ClearDesktopTokens();
+        _ = ExchangeDesktopSessionAsync();
     }
 
     public async Task SetInitialPasswordAsync(string next, string confirmation, CancellationToken ct)
@@ -299,8 +297,7 @@ public sealed class ApiAccountService : IAuthService, IAccountService, ISocialAu
         using var response = await client.PutAsJsonAsync("api/account/password/setup",
             new { newPassword = next, confirmation }, ct);
         await api.CheckAsync(response, ct);
-        SetCurrentUser(await ApiTransport.ReadAsync<User>(response, ct));
-        await ExchangeDesktopSessionAsync(ct);
+        CompleteSignIn(await ApiTransport.ReadAsync<User>(response, ct));
     }
 
     private void ApplyPreferredCity(AccountProfile profile)
@@ -338,6 +335,8 @@ internal sealed class SessionHttpClient : HttpClient
     }
 
     internal Task ExchangeAsync(CancellationToken ct) => desktop.ExchangeAsync(this, ct);
+    internal void ClearDesktopTokens() => desktop.Clear();
+    internal bool IsCurrentSession(HttpRequestMessage? request) => desktop.IsCurrentSession(request);
     internal bool HasSavedSession => desktop.HasSavedSession;
 
     public void ClearCookie()

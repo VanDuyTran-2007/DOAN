@@ -7,7 +7,24 @@ namespace CineBook.Services;
 
 public sealed class ApiCatalogService(ApiTransport api) : IMovieService, ICinemaService, IShowtimeService
 {
-    private Task<Movie[]> MoviesAsync(CancellationToken ct) => api.GetAsync<Movie[]>("api/movies", ct);
+    private readonly object movieRequestLock = new();
+    private Task<Movie[]>? movieRequest;
+
+    private Task<Movie[]> MoviesAsync(CancellationToken ct)
+    {
+        lock (movieRequestLock)
+        {
+            if (movieRequest is not { IsCompleted: false })
+            {
+                // Changing pages cancels that view's wait. The next view can use the same request.
+                movieRequest = api.GetAsync<Movie[]>("api/movies", CancellationToken.None);
+                _ = movieRequest.ContinueWith(static failed => { _ = failed.Exception; },
+                    CancellationToken.None, TaskContinuationOptions.OnlyOnFaulted | TaskContinuationOptions.ExecuteSynchronously,
+                    TaskScheduler.Default);
+            }
+            return movieRequest.WaitAsync(ct);
+        }
+    }
 
     public async Task<IReadOnlyList<Movie>> GetNowShowingAsync(CancellationToken ct = default) =>
         (await MoviesAsync(ct)).Where(m => m.Status == MovieStatus.NowShowing).ToArray();

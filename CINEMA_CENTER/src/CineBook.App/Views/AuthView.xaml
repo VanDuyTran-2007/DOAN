@@ -56,8 +56,12 @@
                         </Style>
                     </ScrollViewer.Style>
                     <TabControl x:Name="Tabs" SelectedIndex="{Binding SelectedTab, Mode=TwoWay}" SelectionChanged="OnTabChanged">
-                        <TabItem Header="Đăng nhập"><ctl:SignInForm /></TabItem>
-                        <TabItem Header="Đăng ký"><ctl:SignUpForm /></TabItem>
+                        <TabItem Header="Đăng nhập" Content="{Binding}">
+                            <TabItem.ContentTemplate><DataTemplate><ctl:SignInForm /></DataTemplate></TabItem.ContentTemplate>
+                        </TabItem>
+                        <TabItem Header="Đăng ký" Content="{Binding}">
+                            <TabItem.ContentTemplate><DataTemplate><ctl:SignUpForm /></DataTemplate></TabItem.ContentTemplate>
+                        </TabItem>
                     </TabControl>
                 </ScrollViewer>
             </Border>

@@ -126,7 +126,7 @@ public partial class HomeViewModel : ViewModelBase
     {
         try
         {
-            var brands = await _cinemas.GetBrandsAsync(_page.Token);
+            var brands = await _cinemas.GetBrandsAsync();
             if (_page.IsCancellationRequested) return;
             BrandFilters.Add(NewFilter(null, "Tất cả", true));
             foreach (var b in brands) BrandFilters.Add(NewFilter(b.Id, b.Name, false));
@@ -176,11 +176,14 @@ public partial class HomeViewModel : ViewModelBase
         if (_nearbyCache is null)
         {
             var city = _deviceLocation ?? _state.SelectedCity ?? _location.Cities[0];
-            _nearbyCache = await _cinemas.GetNearbyAsync(city.Latitude, city.Longitude, 40, ct);
+            var nearby = await _cinemas.GetNearbyAsync(city.Latitude, city.Longitude, 40);
+            if (ct.IsCancellationRequested) return [];
+            _nearbyCache = nearby;
         }
         var brandId = BrandFilters.FirstOrDefault(b => b.IsSelected)?.Id;
         return _nearbyCache.Where(c => brandId is null || c.BrandId == brandId).ToList();
     }
+
 
     // ---------- Lệnh ----------
     [RelayCommand] private void OpenMovie(Movie movie) => _nav.NavigateTo<MovieDetailViewModel>(new MovieDetailArgs(movie.Id));

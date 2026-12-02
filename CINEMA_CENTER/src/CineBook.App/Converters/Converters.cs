@@ -158,7 +158,7 @@ public class BackdropBrushConverter : IValueConverter
     public object Convert(object value, Type t, object p, CultureInfo c)
     {
         if (value is not Movie movie) return Brushes.Transparent;
-        return PosterBrushConverter.TryCreatePosterBrush(movie.PosterUrl, 960, useAsBackdrop: true)
+        return PosterBrushConverter.TryCreatePosterBrush(movie.PosterUrl, 768, useAsBackdrop: true)
             ?? PosterBrushConverter.Gradient(movie.PlaceholderColorHex, new Point(0, 0), new Point(1, 0.8));
     }
     public object ConvertBack(object value, Type t, object p, CultureInfo c) => throw new NotSupportedException();
@@ -168,14 +168,6 @@ public class BackdropBrushConverter : IValueConverter
 public class StringNotEmptyConverter : IValueConverter
 {
     public object Convert(object value, Type t, object p, CultureInfo c) => !string.IsNullOrEmpty(value as string);
-    public object ConvertBack(object value, Type t, object p, CultureInfo c) => throw new NotSupportedException();
-}
-
-/// <summary>int (bước hiện tại) == ConverterParameter → Visible, ngược lại Collapsed. Dùng cho wizard đặt vé.</summary>
-public class StepVisibilityConverter : IValueConverter
-{
-    public object Convert(object value, Type t, object p, CultureInfo c)
-        => value is int n && int.TryParse(p?.ToString(), out var step) && n == step ? Visibility.Visible : Visibility.Collapsed;
     public object ConvertBack(object value, Type t, object p, CultureInfo c) => throw new NotSupportedException();
 }
 

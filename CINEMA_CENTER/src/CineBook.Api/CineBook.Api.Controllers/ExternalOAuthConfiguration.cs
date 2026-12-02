@@ -44,10 +44,7 @@ internal static class ExternalOAuthConfiguration
                 options.AppSecret = facebook["AppSecret"]!;
                 options.Scope.Add("email");
                 options.Fields.Add("email");
-                // Facebook returns through a top-level GET to the callback URL.
-                options.CorrelationCookie.SameSite = SameSiteMode.Lax;
                 Configure(options);
-                options.CorrelationCookie.MaxAge = options.RemoteAuthenticationTimeout;
             });
         }
     }
@@ -56,6 +53,9 @@ internal static class ExternalOAuthConfiguration
     {
         options.SaveTokens = false;
         options.RemoteAuthenticationTimeout = TimeSpan.FromMinutes(5);
+        // Google and Facebook return through a top-level GET to the callback URL.
+        options.CorrelationCookie.SameSite = SameSiteMode.Lax;
+        options.CorrelationCookie.MaxAge = options.RemoteAuthenticationTimeout;
         options.Events.OnTicketReceived = context => CompleteAsync(context.HttpContext, context.Properties,
             context.Principal, context.Scheme.Name,
             context.Principal?.FindFirstValue(ClaimTypes.NameIdentifier) is { Length: > 0 and <= 255 }
@@ -65,7 +65,7 @@ internal static class ExternalOAuthConfiguration
             var failure = ClassifyFailure(context.Failure);
             var request = context.Request;
             // A background fetch can omit the correlation cookie and arrive before the real navigation.
-            if (context.Scheme.Name == "Facebook" && failure == ExternalAuthFailure.Correlation &&
+            if (failure == ExternalAuthFailure.Correlation &&
                 (request.Headers["Sec-Fetch-Dest"] == "empty" ||
                  request.Headers["Sec-Fetch-Mode"].ToString() is "cors" or "no-cors" or "same-origin"))
             {
@@ -74,16 +74,16 @@ internal static class ExternalOAuthConfiguration
                 context.Response.StatusCode = StatusCodes.Status204NoContent;
                 context.HttpContext.RequestServices.GetRequiredService<ILoggerFactory>()
                     .CreateLogger("CineBook.OAuth")
-                    .LogInformation("Ignored Facebook background callback with missing or invalid correlation cookie.");
+                    .LogInformation("Ignored {Provider} background callback with missing or invalid correlation cookie.", context.Scheme.Name);
                 return Task.CompletedTask;
             }
 
-            if (context.Scheme.Name == "Facebook" && failure == ExternalAuthFailure.Correlation)
+            if (failure == ExternalAuthFailure.Correlation)
             {
-                LogFacebookCorrelationFailure(context, options);
+                LogCorrelationFailure(context, options);
                 if (context.Properties?.Items.ContainsKey(ExternalAuthFlows.FlowKey) == true &&
                     HttpMethods.IsGet(request.Method) && !request.Query.ContainsKey("cinebook_retry"))
-                    return RetryFacebookCallbackAsync(context);
+                    return RetryCallbackAsync(context);
             }
 
             return CompleteAsync(context.HttpContext, context.Properties, null, context.Scheme.Name,
@@ -93,7 +93,7 @@ internal static class ExternalOAuthConfiguration
             null, context.Scheme.Name, ExternalAuthFailure.AccessDenied, context.HandleResponse);
     }
 
-    private static Task RetryFacebookCallbackAsync(RemoteFailureContext context)
+    private static Task RetryCallbackAsync(RemoteFailureContext context)
     {
         context.HandleResponse();
         var request = context.Request;
@@ -120,7 +120,7 @@ internal static class ExternalOAuthConfiguration
             """);
     }
 
-    private static void LogFacebookCorrelationFailure(RemoteFailureContext context, OAuthOptions options)
+    private static void LogCorrelationFailure(RemoteFailureContext context, OAuthOptions options)
     {
         var request = context.Request;
         var cookieHeader = request.Headers.Cookie;
@@ -138,8 +138,9 @@ internal static class ExternalOAuthConfiguration
 
         context.HttpContext.RequestServices.GetRequiredService<ILoggerFactory>()
             .CreateLogger("CineBook.OAuth")
-            .LogWarning("Facebook cookie diagnostics: Document={Document} CookieHeader={CookieHeader} " +
+            .LogWarning("{Provider} cookie diagnostics: Document={Document} CookieHeader={CookieHeader} " +
                 "ExpectedName={ExpectedName} InHeader={InHeader} Parsed={Parsed}",
+                context.Scheme.Name,
                 request.Headers["Sec-Fetch-Dest"] == "document" && request.Headers["Sec-Fetch-Mode"] == "navigate",
                 cookieHeader.Count > 0, hasExpectedName, expectedInHeader, expectedParsed);
     }

@@ -8,6 +8,7 @@
 !src/CineBook.App/Models/Enums.cs
 !src/CineBook.App/Models/MemberPricing.cs
 !src/CineBook.App/Services/
+!src/CineBook.App/Services/CinemaDistance.cs
 !src/CineBook.App/Services/Mock/
 !src/CineBook.App/Services/Mock/MockData.cs
 **/bin

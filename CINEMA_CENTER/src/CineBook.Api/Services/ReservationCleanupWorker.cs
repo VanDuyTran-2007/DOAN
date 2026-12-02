@@ -17,7 +17,7 @@ internal sealed class ReservationCleanupWorker(IServiceScopeFactory scopes, Seat
                 var db = scope.ServiceProvider.GetRequiredService<CineBookDbContext>();
                 var now = DateTime.UtcNow;
                 var showtimes = await db.SeatHolds.Where(h => h.ExpiresAtUtc <= now)
-                    .Select(h => h.ShowtimeId).Distinct().Take(50).ToListAsync(stoppingToken);
+                    .Select(h => h.ShowtimeId).Distinct().OrderBy(id => id).Take(50).ToListAsync(stoppingToken);
                 if (showtimes.Count > 0)
                 {
                     // Only expired holds are removed. No reservation writer can extend these rows.
