@@ -169,6 +169,7 @@ public record AuthResult(bool Success, string? Error, User? User, bool InvalidCr
 public record SignUpRequest(string FullName, string Email, string Phone, DateTime BirthDate, string Password);
 public record CreateBookingRequest(string ShowtimeId, string HoldId, IReadOnlyList<string> SeatIds, IReadOnlyDictionary<string, int> Combos);
 public record PaymentResult(bool Success, string? Error, Booking? Booking);
+public record DemoCheckoutLink(string Path, DateTimeOffset ExpiresAt, decimal TotalAmount, string Code);
 
 /// <summary>Chuỗi hiển thị tiếng Việt cho enum.</summary>
 public static class Labels

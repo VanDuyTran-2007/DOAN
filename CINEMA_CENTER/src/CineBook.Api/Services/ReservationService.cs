@@ -160,11 +160,16 @@ public sealed class ReservationService(CineBookDbContext db, SeatUpdates updates
         return Map(booking, showtime, seats);
     }
 
-    public async Task<object> PayDemoAsync(string userId, string id, string method, CancellationToken ct)
+    public Task<object> PayDemoAsync(string userId, string id, string method, CancellationToken ct)
     {
         if (method is not ("Momo" or "ZaloPay" or "VnPay" or "Card"))
             throw new ServiceException(422, "Phương thức thanh toán không hợp lệ.");
 
+        return PayDemoAsync(userId, id, ct);
+    }
+
+    internal async Task<object> PayDemoAsync(string userId, string id, CancellationToken ct)
+    {
         var showtimeId = await db.Bookings.Where(b => b.Id == id && b.UserId == userId)
             .Select(b => b.ShowtimeId).SingleOrDefaultAsync(ct)
             ?? throw new ServiceException(404, "Không tìm thấy đơn đặt vé.");
@@ -193,6 +198,51 @@ public sealed class ReservationService(CineBookDbContext db, SeatUpdates updates
         await updates.NotifyAsync(showtimeId);
         booking.Status = "Paid";
         return Map(booking, showtime, seats);
+    }
+
+    internal async Task<object> GetBookingAsync(string userId, string id, CancellationToken ct)
+    {
+        var booking = await ReadOwnedBookingAsync(userId, id, ct);
+        return Map(booking, booking.Showtime!, await BookingSeats(id).ToListAsync(ct));
+    }
+
+    internal async Task<DemoInvoice> GetDemoInvoiceAsync(string userId, string id, CancellationToken ct)
+    {
+        var booking = await ReadOwnedBookingAsync(userId, id, ct);
+        var showtime = booking.Showtime!;
+        var seats = await (from line in db.BookingSeats.AsNoTracking()
+                           join seat in db.Seats on line.SeatId equals seat.Id
+                           where line.BookingId == id
+                           orderby seat.Row, seat.Number
+                           select new { seat.Row, seat.Number, line.Price }).ToListAsync(ct);
+        var combos = await (from line in db.BookingCombos.AsNoTracking()
+                            join combo in db.Combos on line.ComboId equals combo.Id
+                            where line.BookingId == id
+                            orderby combo.Name
+                            select new InvoiceLine(combo.Name, line.Qty, line.UnitPrice)).ToListAsync(ct);
+        var lines = seats.Select(s => new InvoiceLine($"Ghế {s.Row}{s.Number}", 1, s.Price)).Concat(combos).ToArray();
+        return new(booking.Code, booking.Status, booking.TotalAmount, Utc(booking.ExpiresAtUtc),
+            showtime.Movie?.Title ?? "", showtime.Auditorium?.Cinema?.Name ?? "", showtime.Auditorium?.Name ?? "",
+            Utc(showtime.StartTimeUtc).ToOffset(TimeSpan.FromHours(7)), lines);
+    }
+
+    private async Task<Booking> ReadOwnedBookingAsync(string userId, string id, CancellationToken ct)
+    {
+        var booking = await db.Bookings.AsNoTracking()
+            .Include(b => b.Showtime).ThenInclude(s => s!.Movie)
+            .Include(b => b.Showtime).ThenInclude(s => s!.Auditorium).ThenInclude(a => a!.Cinema)
+            .SingleOrDefaultAsync(b => b.Id == id && b.UserId == userId, ct)
+            ?? throw new ServiceException(404, "Không tìm thấy đơn đặt vé.");
+        var now = DateTime.UtcNow;
+        if (booking.Status == "Pending" && (booking.ExpiresAtUtc <= now ||
+            !await db.SeatHolds.AnyAsync(h => h.HoldId == booking.IdempotencyKey && h.UserId == userId &&
+                h.ShowtimeId == booking.ShowtimeId && h.ExpiresAtUtc > now, ct)))
+        {
+            // Payment can complete between the two reads. Preserve a committed Paid result.
+            var status = await db.Bookings.Where(b => b.Id == id).Select(b => b.Status).SingleAsync(ct);
+            booking.Status = status == "Pending" ? "Expired" : status;
+        }
+        return booking;
     }
 
     public async Task<IReadOnlyList<object>> GetTicketsAsync(string userId, CancellationToken ct)

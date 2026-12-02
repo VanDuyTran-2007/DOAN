@@ -293,6 +293,13 @@ public class MockBookingService : IBookingService
         return booking;
     }
 
+    public Task<Booking> GetBookingAsync(string bookingId, CancellationToken ct = default) =>
+        Task.FromResult(_pending.TryGetValue(bookingId, out var pending) ? pending.Item1 :
+            _mine.FirstOrDefault(booking => booking.Id == bookingId) ?? throw new InvalidOperationException("Không tìm thấy đơn."));
+
+    public Task<DemoCheckoutLink> CreateDemoCheckoutAsync(string bookingId, CancellationToken ct = default) =>
+        Task.FromException<DemoCheckoutLink>(new InvalidOperationException("Cần chạy CineBook.Api để tạo liên kết QR."));
+
     public async Task<PaymentResult> ConfirmPaymentAsync(string bookingId, PaymentMethod method, CancellationToken ct = default)
     {
         await Net.Delay(ct, 2000);

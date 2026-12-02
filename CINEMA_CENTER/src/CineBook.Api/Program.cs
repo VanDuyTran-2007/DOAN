@@ -37,6 +37,7 @@ public class Program
 		builder.Services.AddSingleton<TicketPricing>();
 		builder.Services.AddScoped<CatalogService>();
 		builder.Services.AddScoped<ReservationService>();
+		builder.Services.AddSingleton<DemoCheckoutLinks>();
 		builder.Services.AddScoped<AccountService>();
 		builder.Services.AddScoped<AccountAuthenticationService>();
 		builder.Services.AddScoped<ExternalAccountService>();

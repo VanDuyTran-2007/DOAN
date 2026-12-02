@@ -34,6 +34,21 @@ public sealed class ApiReservationService(ApiTransport api) : ISeatService, IBoo
     public Task<PaymentResult> ConfirmPaymentAsync(string id, PaymentMethod method, CancellationToken ct = default) =>
         PostAsync<PaymentResult>($"api/bookings/{Uri.EscapeDataString(id)}/pay", new { method = method.ToString() }, ct);
 
+    public Task<Booking> GetBookingAsync(string id, CancellationToken ct = default) =>
+        api.GetAsync<Booking>($"api/bookings/{Uri.EscapeDataString(id)}", ct);
+
+    public async Task<DemoCheckoutLink> CreateDemoCheckoutAsync(string id, CancellationToken ct = default)
+    {
+        using var response = await api.Http.PostAsync($"api/bookings/{Uri.EscapeDataString(id)}/demo-checkout", null, ct);
+        await api.CheckAsync(response, ct);
+        var checkout = await ApiTransport.ReadAsync<DemoCheckoutLink>(response, ct);
+        var origin = api.Http.BaseAddress!;
+        if (!checkout.Path.StartsWith("/demo-checkout/", StringComparison.Ordinal) ||
+            !Uri.TryCreate(origin, checkout.Path, out var address) || address.GetLeftPart(UriPartial.Authority) != origin.GetLeftPart(UriPartial.Authority))
+            throw new InvalidOperationException("Máy chủ trả về liên kết thanh toán không hợp lệ.");
+        return checkout with { Path = address.AbsoluteUri };
+    }
+
     public async Task<IReadOnlyList<Booking>> GetMyTicketsAsync(CancellationToken ct = default) =>
         await api.GetAsync<Booking[]>("api/me/bookings", ct);
 

@@ -76,6 +76,8 @@ public interface IBookingService
 
     // API tạo đơn chờ theo lượt giữ còn hạn, tính giá ở máy chủ và trả cùng đơn khi gửi lại.
     Task<Booking> CreateBookingAsync(CreateBookingRequest request, CancellationToken ct = default);
+    Task<Booking> GetBookingAsync(string bookingId, CancellationToken ct = default);
+    Task<DemoCheckoutLink> CreateDemoCheckoutAsync(string bookingId, CancellationToken ct = default);
 
     // Xác nhận thanh toán mô phỏng khi máy chủ bật chế độ demo.
     Task<PaymentResult> ConfirmPaymentAsync(string bookingId, PaymentMethod method, CancellationToken ct = default);
