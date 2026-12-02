@@ -57,7 +57,7 @@ public class PosterWall : FrameworkElement
     {
         ObserveMovies(Movies as INotifyCollectionChanged);
         _posters = Movies?.Select(movie =>
-            PosterBrushConverter.TryCreatePosterBrush(movie.PosterUrl, 224)
+            PosterBrushConverter.TryCreatePosterBrush(movie.PosterUrl, 160)
                 ?? PosterBrushConverter.Gradient(movie.PlaceholderColorHex, new Point(0, 0), new Point(1, 1))).ToArray() ?? [];
         InvalidateVisual();
     }

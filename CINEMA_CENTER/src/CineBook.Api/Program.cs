@@ -1,9 +1,9 @@
 using CineBook.Api.Controllers;
 using CineBook.Api.Data;
+using CineBook.Api.Services;
 using Microsoft.AspNetCore.Authentication;
 using Microsoft.AspNetCore.Authentication.Cookies;
 using Microsoft.AspNetCore.Identity;
-using Microsoft.AspNetCore.Mvc.Controllers;
 using Microsoft.EntityFrameworkCore;
 using Npgsql;
 using System.Diagnostics;
@@ -19,11 +19,12 @@ public class Program
 		const string importDatabaseOption = "--import-sql-server";
 		bool initDatabase = args.Contains(initDatabaseOption);
 		bool importDatabase = args.Contains(importDatabaseOption);
+		var cinemaFeed = args.FirstOrDefault(arg => arg.StartsWith("--import-cinemas=", StringComparison.Ordinal));
 		if (initDatabase && importDatabase)
 			throw new ArgumentException("Chỉ dùng một trong hai lệnh --init-db hoặc --import-sql-server.");
 		WebApplicationBuilder builder = WebApplication.CreateBuilder(new WebApplicationOptions
 		{
-			Args = args.Where(arg => arg != initDatabaseOption && arg != importDatabaseOption).ToArray(),
+			Args = args.Where(arg => arg != initDatabaseOption && arg != importDatabaseOption && arg != cinemaFeed).ToArray(),
 			ContentRootPath = AppContext.BaseDirectory
 		});
 		if (initDatabase || importDatabase)
@@ -31,6 +32,17 @@ public class Program
 			builder.Logging.AddFilter("Microsoft.EntityFrameworkCore.Database.Command", LogLevel.Warning);
 		}
 		builder.Services.AddControllers();
+		builder.Services.AddSignalR();
+		builder.Services.AddSingleton<SeatUpdates>();
+		builder.Services.AddSingleton<TicketPricing>();
+		builder.Services.AddScoped<CatalogService>();
+		builder.Services.AddScoped<ReservationService>();
+		builder.Services.AddSingleton<DemoCheckoutLinks>();
+		builder.Services.AddScoped<AccountService>();
+		builder.Services.AddScoped<AccountAuthenticationService>();
+		builder.Services.AddScoped<ExternalAccountService>();
+		builder.Services.AddScoped<DesktopTokens>();
+		builder.Services.AddScoped<CinemaSync>();
 		builder.Services.AddSingleton<IPasswordHasher<User>, PasswordHasher<User>>();
 		builder.Services.AddSingleton<AccountPasswords>();
 		var sqlServer = builder.Configuration.GetConnectionString("DefaultConnection");
@@ -77,6 +89,7 @@ public class Program
 		{
 			options.Cookie.Name = "CineBook.Session";
 			options.Cookie.SameSite = SameSiteMode.Strict;
+			options.Cookie.HttpOnly = true;
 			options.Cookie.SecurePolicy = CookieSecurePolicy.SameAsRequest;
 			options.ExpireTimeSpan = TimeSpan.FromHours(8);
 			options.Events.OnValidatePrincipal = async context =>
@@ -93,6 +106,7 @@ public class Program
 			};
 		});
 		authentication.AddCineBookProviders(builder.Configuration);
+		DesktopTokens.Configure(authentication, builder.Configuration);
 		builder.Services.AddAuthorization();
 		void ConfigureSeeding(IServiceProvider provider, DbContextOptionsBuilder options)
 		{
@@ -123,8 +137,23 @@ public class Program
 			});
 		}
 		if (!initDatabase)
+		{
 			builder.Services.AddHostedService<DemoScheduleWorker>();
+			builder.Services.AddHostedService<ReservationCleanupWorker>();
+		}
 		WebApplication webApplication = builder.Build();
+		if (cinemaFeed is not null)
+		{
+			await using var importApp = webApplication;
+			await using var scope = webApplication.Services.CreateAsyncScope();
+			var parts = cinemaFeed["--import-cinemas=".Length..].Split('|', 2);
+			if (parts.Length != 2 || parts.Any(string.IsNullOrWhiteSpace))
+				throw new ArgumentException("Dùng --import-cinemas=<mã hãng>|<đường dẫn JSON>.");
+			var count = await scope.ServiceProvider.GetRequiredService<CinemaSync>()
+				.ImportAsync(new JsonCinemaProvider(parts[0], Path.GetFullPath(parts[1])), CancellationToken.None);
+			Console.WriteLine($"Đã đồng bộ {count} rạp.");
+			return;
+		}
 		if (initDatabase)
 		{
 			await using var initializationApp = webApplication;
@@ -151,14 +180,6 @@ public class Program
 					context.Request.Scheme = "https";
 					context.Request.Host = new HostString(renderHost);
 				}
-				// WPF still uses mock checkout. Keep the demo mutation endpoints local.
-				var action = context.GetEndpoint()?.Metadata.GetMetadata<ControllerActionDescriptor>();
-				if (action?.ControllerName is "Bookings" or "Seats" &&
-				    !HttpMethods.IsGet(context.Request.Method) && !HttpMethods.IsHead(context.Request.Method))
-				{
-					context.Response.StatusCode = StatusCodes.Status404NotFound;
-					return;
-				}
 				await next(context);
 			});
 		webApplication.UseAuthentication();
@@ -174,6 +195,15 @@ public class Program
 			await next(context);
 		});
 		webApplication.UseAuthorization();
+		webApplication.MapHub<SeatHub>("/hubs/seats");
+		webApplication.Use(async (context, next) =>
+		{
+			try { await next(context); }
+			catch (ServiceException ex) when (!context.Response.HasStarted)
+			{
+				await Results.Problem(statusCode: ex.Status, detail: ex.Message).ExecuteAsync(context);
+			}
+		});
 		webApplication.MapGet("/health", async (CineBookDbContext db, CancellationToken ct) =>
 		{
 			try

@@ -11,11 +11,14 @@ namespace CineBook.ViewModels;
 /// <summary>Trang Đăng nhập / Đăng ký (full cửa sổ, ẩn header).</summary>
 public partial class AuthViewModel : ViewModelBase
 {
+    private const string ServerTimeoutMessage =
+        "Máy chủ CineBook phản hồi quá lâu. Hãy kiểm tra kết nối rồi thử lại sau ít giây.";
     private readonly IAuthService _auth;
     private readonly ISocialAuthService _social;
     private readonly INavigationService _nav;
     private readonly IToastService _toast;
     private readonly IMovieService _movies;
+    private BookingArgs? _bookingToResume;
 
     public AuthViewModel(IAuthService auth, ISocialAuthService social, INavigationService nav, IToastService toast, IMovieService movies)
     {
@@ -41,6 +44,7 @@ public partial class AuthViewModel : ViewModelBase
 
     public override async Task OnNavigatedToAsync(object? parameter)
     {
+        _bookingToResume = parameter as BookingArgs;
         SelectedTab = parameter is AuthTab.SignUp ? 1 : 0;
         try { WallMovies = await _movies.GetNowShowingAsync(); }
         catch { /* Không có phim: nền chỉ còn gradient */ }
@@ -71,6 +75,7 @@ public partial class AuthViewModel : ViewModelBase
             _toast.Show($"Xin chào, {r.User?.FullName}!", ToastKind.Success);
             LeaveAfterSuccess(r.User);
         }
+        catch (OperationCanceledException) { ServerError = ServerTimeoutMessage; }
         catch (Exception ex) { ServerError = "Không kết nối được máy chủ: " + ex.Message; }
         finally { IsBusy = false; }
     }
@@ -89,13 +94,18 @@ public partial class AuthViewModel : ViewModelBase
             _toast.Show("Đăng ký thành công, chào mừng bạn đến CineBook!", ToastKind.Success);
             LeaveAfterSuccess(r.User);
         }
+        catch (OperationCanceledException) { ServerError = ServerTimeoutMessage; }
         catch (Exception ex) { ServerError = "Không kết nối được máy chủ: " + ex.Message; }
         finally { IsBusy = false; }
     }
 
     private void LeaveAfterSuccess(User? user)
     {
-        if (user?.RequiresPasswordSetup == true) _nav.NavigateTo<AccountViewModel>();
+        if (user?.RequiresPasswordSetup == true)
+        {
+            if (_bookingToResume is { } booking) _nav.ReplaceWith<AccountViewModel>(booking);
+            else _nav.NavigateTo<AccountViewModel>();
+        }
         else if (_nav.CanGoBack) _nav.GoBack();
         else _nav.NavigateTo<HomeViewModel>();
     }
@@ -116,12 +126,10 @@ public partial class AuthViewModel : ViewModelBase
             if (!result.Success) { ServerError = result.Error; return; }
             if (ct.IsCancellationRequested) return;
 
-            if (result.User?.RequiresPasswordSetup == true)
-                _nav.NavigateTo<AccountViewModel>();
-            else
-                _nav.NavigateTo<HomeViewModel>();
+            LeaveAfterSuccess(result.User);
         }
         catch (OperationCanceledException) when (ct.IsCancellationRequested) { }
+        catch (OperationCanceledException) { ServerError = ServerTimeoutMessage; }
         catch (Exception) { ServerError = $"Không thể đăng nhập bằng {provider}. Vui lòng thử lại."; }
         finally { IsBusy = false; }
     }

@@ -13,6 +13,7 @@ public static partial class ValidationRules
 
     [GeneratedRegex(EmailPattern)] private static partial Regex EmailRegex();
     [GeneratedRegex(PhonePattern)] private static partial Regex PhoneRegex();
+    [GeneratedRegex(@"\A[0-9]{2}/[0-9]{2}/[0-9]{4}\z")] private static partial Regex BirthDateFormatRegex();
 
     public static bool IsEmail(string? s) => s is not null && EmailRegex().IsMatch(s);
     public static bool IsPhone(string? s) => s is not null && PhoneRegex().IsMatch(s);
@@ -25,9 +26,14 @@ public static partial class ValidationRules
     public static ValidationResult? BirthDate(string? value, ValidationContext _)
     {
         if (string.IsNullOrWhiteSpace(value)) return ValidationResult.Success; // [Required] lo phần trống
-        if (!DateTime.TryParseExact(value.Trim(), "dd/MM/yyyy", CultureInfo.InvariantCulture, DateTimeStyles.None, out var d))
+        var input = value.Trim();
+        if (!BirthDateFormatRegex().IsMatch(input))
             return new ValidationResult("Ngày sinh theo dạng dd/MM/yyyy");
-        return d > DateTime.Today || d < DateTime.Today.AddYears(-120) ? new ValidationResult("Ngày sinh không hợp lệ") : ValidationResult.Success;
+        var today = DateTime.Today;
+        return !DateTime.TryParseExact(input, "dd/MM/yyyy", CultureInfo.InvariantCulture, DateTimeStyles.None, out var date)
+            || date > today || date < today.AddYears(-120)
+            ? new ValidationResult("Ngày sinh không hợp lệ")
+            : ValidationResult.Success;
     }
 
     public static ValidationResult? AcceptTerms(bool value, ValidationContext _)

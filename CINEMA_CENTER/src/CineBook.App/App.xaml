@@ -28,7 +28,6 @@
             <conv:CountToVisibilityConverter x:Key="CountToVis" />
             <conv:PosterBrushConverter x:Key="PosterBrush" />
             <conv:BackdropBrushConverter x:Key="BackdropBrush" />
-            <conv:StepVisibilityConverter x:Key="StepVis" />
             <conv:FirstLetterConverter x:Key="FirstLetter" />
             <conv:ShowtimeSelectedConverter x:Key="ShowtimeSelected" />
 

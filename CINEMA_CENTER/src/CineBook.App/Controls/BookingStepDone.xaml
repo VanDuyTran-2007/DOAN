@@ -8,7 +8,7 @@
             <Ellipse Width="56" Height="56" Fill="{StaticResource Success}" />
             <Path Data="{StaticResource IconCheck}" Fill="White" Width="30" Height="30" Stretch="Uniform" Margin="0,-43,0,0" />
             <TextBlock Text="Đặt vé thành công!" Style="{StaticResource TextH2}" HorizontalAlignment="Center" Margin="0,22,0,0" />
-            <TextBlock Text="Vui lòng đưa mã QR dưới đây tại quầy để nhận vé." Style="{StaticResource TextSecondaryBody}" HorizontalAlignment="Center" />
+            <TextBlock Text="Vé thử nghiệm được lưu trong mục Vé của tôi." Style="{StaticResource TextSecondaryBody}" HorizontalAlignment="Center" />
         </StackPanel>
 
         <!-- Vé điện tử -->

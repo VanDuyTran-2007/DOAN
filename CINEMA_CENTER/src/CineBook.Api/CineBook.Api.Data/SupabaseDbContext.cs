@@ -20,3 +20,13 @@ public sealed class SupabaseDesignTimeFactory : IDesignTimeDbContextFactory<Supa
         return new(options.Options);
     }
 }
+
+public sealed class SqlServerDesignTimeFactory : IDesignTimeDbContextFactory<CineBookDbContext>
+{
+    public CineBookDbContext CreateDbContext(string[] args)
+    {
+        var options = new DbContextOptionsBuilder<CineBookDbContext>();
+        options.UseSqlServer(@"Server=(localdb)\MSSQLLocalDB;Database=CineBookDB;Integrated Security=true");
+        return new(options.Options);
+    }
+}

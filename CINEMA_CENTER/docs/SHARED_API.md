@@ -72,4 +72,18 @@ URL API dành cho WPF. Với đồng nghiệp cần xem trực tiếp trong SSMS
 - Trên máy B, mở WPF với cùng URL API và đăng nhập bằng tài khoản thử. Tải lại hồ sơ để thấy thành phố đã lưu.
 - Trong SSMS, chạy lại truy vấn theo dõi để thấy tài khoản thử và phiên bản hồ sơ mới. Nếu máy B đổi thành phố rồi lưu, lần đọc tiếp theo trên máy A và trong SSMS sẽ thấy giá trị mới.
 
-Đăng ký, đăng nhập, hồ sơ, ảnh đại diện và danh sách voucher đã dùng API. Luồng đặt vé trong WPF vẫn dùng mock. API trả dữ liệu hiện tại khi được gọi, nên các trang đã mở cần tải lại để nhận thay đổi. Giao diện và API phân quyền quản trị là phần việc riêng nếu nhóm muốn quản lý trong CineBook thay vì SSMS.
+Danh mục, tài khoản, giữ ghế, tạo đơn và **Vé của tôi** dùng cùng API. Đăng nhập trước khi thử giữ ghế. Mỗi lượt giữ kéo dài tối đa 10 phút. API dọn lượt giữ hết hạn mỗi phút trong thời gian dịch vụ chạy. Sơ đồ ghế cập nhật qua `/hubs/seats` và kiểm tra lại qua HTTP mỗi 10 giây khi ở bước chọn ghế.
+
+Khi chạy demo trên Render, đặt `CineBook__EnableDemoPayments=true`. Sau khi chọn combo, bấm **Tiếp tục** để WPF tự tạo mã QR. Dùng camera điện thoại quét mã để mở hóa đơn. Nút **Quay lại** trên hóa đơn giữ nguyên trạng thái chờ. Nút **Thanh toán** xác nhận đơn thử nghiệm và WPF tự cập nhật. Giao dịch demo không chuyển tiền.
+
+Khi WPF dùng profile localhost, bấm **Mở hóa đơn trên máy này** để thử. Muốn quét từ điện thoại, dùng profile **API Chung** trỏ vào Render đã cập nhật. Liên kết chỉ dùng được đến thời điểm hết giữ ghế và có thể cần tạo lại nếu Render khởi động lại giữa lượt.
+
+### Phiên WPF và giá vé
+
+- Đặt `CineBook__JwtSigningKey` trong **Environment** trên Render bằng giá trị Base64 của tối thiểu 32 byte ngẫu nhiên. WPF lấy JWT qua phiên đăng nhập hiện có, giữ access token trong RAM và lưu refresh token qua Windows DPAPI. Phiên desktop có hạn 7 ngày và đăng xuất sẽ thu hồi phiên đó.
+- Giá chuẩn cho ghế thường là 85.000 đồng (2D), 120.000 đồng (3D), 150.000 đồng (IMAX) và 170.000 đồng (4DX). Cuối tuần cộng 10.000 đồng. Ngày lễ cộng 20.000 đồng theo ngày chiếu ở Việt Nam, áp dụng mức lễ nếu trùng cuối tuần. Khai báo thêm lịch Tết và ngày nghỉ bù qua `CineBook__HolidayDates__0`, `CineBook__HolidayDates__1`, … với giá trị `yyyy-MM-dd`.
+
+### Dữ liệu rạp
+
+- `GET /api/cinemas/nearby?lat=10.77&lng=106.69&radiusKm=40` trả danh sách rạp kèm khoảng cách trong bán kính yêu cầu.
+- Chạy `dotnet run --project src/CineBook.Api -- '--import-cinemas=<mã hãng>|<đường dẫn JSON>'` để nhập hoặc cập nhật danh mục của hãng đã có. Mỗi phần tử trong mảng JSON có các trường `externalId`, `name`, `address`, `city`, `district`, `latitude` và `longitude`. Cặp mã hãng và mã rạp nguồn xác định bản ghi cần cập nhật. Dùng cấu hình API trỏ đến database đích khi chạy lệnh.

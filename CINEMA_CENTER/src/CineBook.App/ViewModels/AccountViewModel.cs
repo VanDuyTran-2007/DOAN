@@ -18,6 +18,7 @@ public sealed partial class AccountViewModel(IAccountService accounts, IAuthServ
     : ViewModelBase
 {
     private CancellationTokenSource? _page;
+    private bool _returnToBooking;
 
     [ObservableProperty] private AccountProfile? _profile;
     [ObservableProperty, NotifyDataErrorInfo]
@@ -80,6 +81,7 @@ public sealed partial class AccountViewModel(IAccountService accounts, IAuthServ
     public override async Task OnNavigatedToAsync(object? parameter)
     {
         _page = new CancellationTokenSource();
+        _returnToBooking = parameter is BookingArgs;
         MustSetPassword = auth.CurrentUser?.RequiresPasswordSetup == true;
         if (MustSetPassword) SelectedTab = 1;
         await ReloadAsync();
@@ -133,7 +135,7 @@ public sealed partial class AccountViewModel(IAccountService accounts, IAuthServ
     public async Task VerifyAsync(string password, CancellationToken ct)
     {
         try { await accounts.VerifyPasswordAsync(password, ct); }
-        catch (AccountApiException ex) when ((int)ex.StatusCode == 423)
+        catch (CineBookApiException ex) when ((int)ex.StatusCode == 423)
         {
             if (Profile is { } profile) Profile = profile with { PasswordCheckLocked = true };
             throw;
@@ -164,6 +166,11 @@ public sealed partial class AccountViewModel(IAccountService accounts, IAuthServ
             if (Profile is { } profile) Profile = profile with { RequiresPasswordSetup = false };
             saved = true;
             toast.Show("Đã đặt mật khẩu cho tài khoản CineBook.", ToastKind.Success);
+            if (_returnToBooking)
+            {
+                if (!ct.IsCancellationRequested) navigation.GoBack();
+                return;
+            }
             await Vouchers.LoadAsync();
         });
         return saved;
@@ -193,7 +200,7 @@ public sealed partial class AccountViewModel(IAccountService accounts, IAuthServ
         IsBusy = true;
         try { await action(ct); }
         catch (OperationCanceledException) when (ct.IsCancellationRequested) { }
-        catch (Exception ex) { Error = ex is AccountApiException or InvalidDataException ? ex.Message : "Không thể hoàn thành yêu cầu. Hãy kiểm tra kết nối với API hoặc thử lại."; }
+        catch (Exception ex) { Error = ex is CineBookApiException or InvalidDataException ? ex.Message : "Không thể hoàn thành yêu cầu. Hãy kiểm tra kết nối với API hoặc thử lại."; }
         finally { IsBusy = false; }
     }
 

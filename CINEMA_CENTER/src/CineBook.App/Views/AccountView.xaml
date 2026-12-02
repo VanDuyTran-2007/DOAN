@@ -158,11 +158,13 @@
                                              Text="{Binding (Validation.Errors)[0].ErrorContent, ElementName=DistrictInput, Mode=OneWay}" />
                                     <Label Content="Ngày sinh" Margin="0,10,0,0" />
                                     <TextBox Text="{Binding Profile.DateOfBirth, Mode=OneWay}" IsReadOnly="True"
+                                             Style="{StaticResource AccountInput}"
                                              Visibility="{Binding CanAddBirthDate, Converter={StaticResource InvBoolToVis}}" />
                                     <StackPanel Visibility="{Binding CanAddBirthDate, Converter={StaticResource BoolToVis}}">
                                         <TextBox x:Name="BirthDateInput"
                                                  Text="{Binding BirthDateInput, UpdateSourceTrigger=PropertyChanged}"
-                                                 MaxLength="10" Style="{StaticResource AccountInput}" />
+                                                 MaxLength="10" InputScope="Digits" h:FormField.FormatBirthDate="True"
+                                                 Style="{StaticResource AccountInput}" />
                                         <TextBlock Text="Nhập theo dd/MM/yyyy. Ngày sinh chỉ được lưu một lần."
                                                    Style="{StaticResource TextCaption}" TextWrapping="Wrap" Margin="0,4,0,0" />
                                         <TextBox Style="{StaticResource CopyableFieldError}"

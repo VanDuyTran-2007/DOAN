@@ -62,6 +62,8 @@ public partial class HomeViewModel : ViewModelBase
     [ObservableProperty] private Movie? _currentHero;
     [ObservableProperty] private string _locationText = "Đang xác định vị trí...";
     private int _heroIndex;
+    private readonly CancellationTokenSource _page = new();
+    private GeoLocation? _deviceLocation;
 
     public override async Task OnNavigatedToAsync(object? parameter)
     {
@@ -70,6 +72,7 @@ public partial class HomeViewModel : ViewModelBase
 
     public override void OnNavigatedFrom()
     {
+        _page.Cancel();
         _heroTimer.Stop();
         _state.PropertyChanged -= OnStateChanged;
         NowShowing.Cancel(); Hot.Cancel(); ComingSoon.Cancel(); Nearby.Cancel();
@@ -80,7 +83,8 @@ public partial class HomeViewModel : ViewModelBase
     {
         try
         {
-            var hot = await _movies.GetHotAsync();
+            var hot = await _movies.GetHotAsync(_page.Token);
+            if (_page.IsCancellationRequested) return;
             foreach (var m in hot.Where(m => m.Status == MovieStatus.NowShowing).Take(4)) HeroMovies.Add(m);
             for (int i = 0; i < HeroMovies.Count; i++) HeroDots.Add(new HeroDot { Index = i });
             ShowHero(0);
@@ -123,22 +127,28 @@ public partial class HomeViewModel : ViewModelBase
         try
         {
             var brands = await _cinemas.GetBrandsAsync();
+            if (_page.IsCancellationRequested) return;
             BrandFilters.Add(NewFilter(null, "Tất cả", true));
             foreach (var b in brands) BrandFilters.Add(NewFilter(b.Id, b.Name, false));
 
-            // Lấy vị trí hiện tại; nếu bị từ chối (null) thì dùng thành phố chọn thủ công ở Header.
-            var loc = _state.PreferredCity ?? await _location.GetCurrentLocationAsync();
+            var originalCity = _state.SelectedCity;
+            var preferred = _state.PreferredCity;
+            var loc = preferred ?? await _location.GetCurrentLocationAsync(_page.Token);
+            if (_page.IsCancellationRequested || originalCity != _state.SelectedCity) return;
             if (loc is not null)
             {
+                _deviceLocation = preferred is null ? loc : null;
+                _nearbyCache = null;
                 _suppressCityReload = true;
                 _state.SelectedCity = _location.Cities.FirstOrDefault(c => c.City == loc.City) ?? loc;
                 _suppressCityReload = false;
-                LocationText = $"Vị trí của bạn: {loc.City}";
+                LocationText = preferred is null ? $"Gần vị trí hiện tại · {loc.City}" : $"Thành phố: {loc.City}";
             }
-            else LocationText = "Chưa có quyền vị trí – hãy chọn thành phố ở góc trên bên phải";
+            else LocationText = $"Thành phố: {_state.SelectedCity?.City}. Bạn có thể đổi ở góc trên bên phải.";
         }
+        catch (OperationCanceledException) when (_page.IsCancellationRequested) { return; }
         catch { LocationText = "Không xác định được vị trí – hãy chọn thành phố thủ công"; }
-        await Nearby.LoadAsync();
+        if (!_page.IsCancellationRequested) await Nearby.LoadAsync();
     }
 
     private BrandFilter NewFilter(string? id, string name, bool selected)
@@ -155,6 +165,7 @@ public partial class HomeViewModel : ViewModelBase
     private void OnStateChanged(object? sender, System.ComponentModel.PropertyChangedEventArgs e)
     {
         if (e.PropertyName != nameof(AppState.SelectedCity) || _suppressCityReload) return;
+        _deviceLocation = null;
         _nearbyCache = null;
         LocationText = $"Thành phố: {_state.SelectedCity?.City}";
         _ = Nearby.LoadAsync();
@@ -162,15 +173,17 @@ public partial class HomeViewModel : ViewModelBase
 
     private async Task<IReadOnlyList<Cinema>> LoadNearbyAsync(CancellationToken ct)
     {
-        // TODO-BACKEND: GET /api/cinemas/nearby?lat=&lng=&radiusKm= → List<Cinema> (đã có DistanceKm)
         if (_nearbyCache is null)
         {
-            var city = _state.SelectedCity ?? _location.Cities[0];
-            _nearbyCache = await _cinemas.GetNearbyAsync(city.Latitude, city.Longitude, 40, ct);
+            var city = _deviceLocation ?? _state.SelectedCity ?? _location.Cities[0];
+            var nearby = await _cinemas.GetNearbyAsync(city.Latitude, city.Longitude, 40);
+            if (ct.IsCancellationRequested) return [];
+            _nearbyCache = nearby;
         }
         var brandId = BrandFilters.FirstOrDefault(b => b.IsSelected)?.Id;
         return _nearbyCache.Where(c => brandId is null || c.BrandId == brandId).ToList();
     }
+
 
     // ---------- Lệnh ----------
     [RelayCommand] private void OpenMovie(Movie movie) => _nav.NavigateTo<MovieDetailViewModel>(new MovieDetailArgs(movie.Id));
