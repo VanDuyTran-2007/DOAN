@@ -1,3 +1,4 @@
+using System.Net;
 using System.Net.Http;
 using System.Net.Http.Json;
 using CineBook.Models;
@@ -40,6 +41,10 @@ public sealed class ApiReservationService(ApiTransport api) : ISeatService, IBoo
     public async Task<DemoCheckoutLink> CreateDemoCheckoutAsync(string id, CancellationToken ct = default)
     {
         using var response = await api.Http.PostAsync($"api/bookings/{Uri.EscapeDataString(id)}/demo-checkout", null, ct);
+        if (response.StatusCode == HttpStatusCode.NotFound &&
+            response.Content.Headers.ContentType?.MediaType != "application/problem+json")
+            throw new CineBookApiException(HttpStatusCode.NotFound,
+                "Máy chủ API chưa có chức năng thanh toán QR. Hãy cập nhật bản triển khai CineBook.Api rồi thử lại.");
         await api.CheckAsync(response, ct);
         var checkout = await ApiTransport.ReadAsync<DemoCheckoutLink>(response, ct);
         var origin = api.Http.BaseAddress!;

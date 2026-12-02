@@ -74,7 +74,7 @@ URL API dành cho WPF. Với đồng nghiệp cần xem trực tiếp trong SSMS
 
 Danh mục, tài khoản, giữ ghế, tạo đơn và **Vé của tôi** dùng cùng API. Đăng nhập trước khi thử giữ ghế. Mỗi lượt giữ kéo dài tối đa 10 phút. API dọn lượt giữ hết hạn mỗi phút trong thời gian dịch vụ chạy. Sơ đồ ghế cập nhật qua `/hubs/seats` và kiểm tra lại qua HTTP mỗi 10 giây khi ở bước chọn ghế.
 
-Khi chạy demo trên Render, đặt `CineBook__EnableDemoPayments=true`. Ở bước thanh toán trong WPF, bấm **Tạo mã QR**, rồi quét bằng camera điện thoại để mở hóa đơn. Nút **Quay lại** trên hóa đơn giữ nguyên trạng thái chờ. Nút **Thanh toán** xác nhận đơn thử nghiệm và WPF tự cập nhật. Giao dịch demo không chuyển tiền.
+Khi chạy demo trên Render, đặt `CineBook__EnableDemoPayments=true`. Sau khi chọn combo, bấm **Tiếp tục** để WPF tự tạo mã QR. Dùng camera điện thoại quét mã để mở hóa đơn. Nút **Quay lại** trên hóa đơn giữ nguyên trạng thái chờ. Nút **Thanh toán** xác nhận đơn thử nghiệm và WPF tự cập nhật. Giao dịch demo không chuyển tiền.
 
 Khi WPF dùng profile localhost, bấm **Mở hóa đơn trên máy này** để thử. Muốn quét từ điện thoại, dùng profile **API Chung** trỏ vào Render đã cập nhật. Liên kết chỉ dùng được đến thời điểm hết giữ ghế và có thể cần tạo lại nếu Render khởi động lại giữa lượt.
 

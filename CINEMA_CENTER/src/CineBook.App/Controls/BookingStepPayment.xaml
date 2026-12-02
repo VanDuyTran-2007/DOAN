@@ -4,7 +4,7 @@
     <StackPanel>
         <TextBlock Text="Thanh toán mô phỏng" Style="{StaticResource TextH2}" />
         <TextBlock Style="{StaticResource TextCaption}" Margin="0,6,0,16" TextWrapping="Wrap"
-                   Text="Tạo mã QR rồi dùng camera điện thoại để mở hóa đơn. Giao dịch demo không chuyển tiền." />
+                   Text="Dùng camera điện thoại quét mã QR để mở hóa đơn. Giao dịch demo không chuyển tiền." />
         <Border BorderBrush="{StaticResource NavyBorder}" BorderThickness="1" Background="{StaticResource NavySurface}"
                 CornerRadius="10" Padding="18" Visibility="{Binding HasPaymentQr, Converter={StaticResource BoolToVis}}">
             <StackPanel HorizontalAlignment="Center">

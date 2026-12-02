@@ -110,7 +110,8 @@ public partial class BookingViewModel : ViewModelBase
     public string NextText => CurrentStep switch
     {
         2 => "Giữ ghế & tiếp tục",
-        4 => HasPaymentQr ? "Đang chờ thanh toán" : "Tạo mã QR",
+        4 when IsBusy => "Đang tạo mã QR…",
+        4 => HasPaymentQr ? "Đang chờ thanh toán" : "Thử tạo mã QR lại",
         _ => "Tiếp tục"
     };
     public bool IsPayStep => CurrentStep == 4;
@@ -140,8 +141,7 @@ public partial class BookingViewModel : ViewModelBase
             foreach (var label in (args.DevSeats ?? "").Split(',', StringSplitOptions.RemoveEmptyEntries))
                 if (Rows.SelectMany(r => r.Seats).FirstOrDefault(s => s.Label == label) is { } seat) ToggleSeat(seat);
             if (args.Step >= 3 && HasSelectedSeats) { await HoldAndContinueAsync(); }
-            if (args.Step >= 4 && CurrentStep == 3) CurrentStep = 4;
-            if (args.Step >= 5 && CurrentStep == 4) await PayAsync();
+            if (args.Step >= 4 && CurrentStep == 3) await OpenPaymentStepAsync();
             RefreshState();
         }
     }
@@ -196,7 +196,7 @@ public partial class BookingViewModel : ViewModelBase
         {
             case 1: await GoToSeatsAsync(); break;
             case 2: await HoldAndContinueAsync(); break;
-            case 3: CurrentStep = 4; PaymentError = null; break;
+            case 3: await OpenPaymentStepAsync(); break;
             case 4: await PayAsync(); break;
         }
         RefreshState();
@@ -477,7 +477,7 @@ public partial class BookingViewModel : ViewModelBase
         var left = _hold.ExpiresAt - DateTimeOffset.UtcNow;
         if (left <= TimeSpan.Zero)
         {
-            if (_pendingBooking is not null || (CurrentStep == 4 && IsBusy))
+            if (HasPaymentQr || (CurrentStep == 4 && IsBusy))
             {
                 CountdownText = "00:00";
                 _timer.Stop();
@@ -518,6 +518,12 @@ public partial class BookingViewModel : ViewModelBase
     [RelayCommand] private void DecreaseCombo(ComboItemViewModel c) { if (c.Quantity > 0) c.Quantity--; }
 
     // ---------- ④ Thanh toán ----------
+    private Task OpenPaymentStepAsync()
+    {
+        CurrentStep = 4;
+        return PayAsync();
+    }
+
     private async Task PayAsync()
     {
         if (Showtime is null || _hold is not { } hold) return;
@@ -530,8 +536,6 @@ public partial class BookingViewModel : ViewModelBase
             if (!_isActive || _hold != hold) return;
             _pendingBooking = booking;
             if (ApplyPaymentStatus(booking)) return;
-            _paymentRefresh.Start();
-
             var checkout = await _bookings.CreateDemoCheckoutAsync(booking.Id, _page.Token);
             if (!_isActive || _pendingBooking?.Id != booking.Id) return;
             var png = PngByteQRCodeHelper.GetQRCode(checkout.Path, QRCodeGenerator.ECCLevel.M, 6);
@@ -546,6 +550,7 @@ public partial class BookingViewModel : ViewModelBase
             PaymentCode = checkout.Code;
             PaymentTotal = checkout.TotalAmount;
             PaymentQr = qr;
+            _paymentRefresh.Start();
         }
         catch (CineBookApiException ex) when (ex.StatusCode == System.Net.HttpStatusCode.Unauthorized)
         {
@@ -569,7 +574,7 @@ public partial class BookingViewModel : ViewModelBase
         finally
         {
             IsBusy = false;
-            if (_pendingBooking is null) OnTick();
+            if (!HasPaymentQr) OnTick();
         }
     }
 
