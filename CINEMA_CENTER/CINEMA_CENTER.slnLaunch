@@ -21,10 +21,6 @@
         "Path": "src\\CineBook.App\\CineBook.App.csproj",
         "Action": "Start",
         "DebugTarget": "Shared"
-      },
-      {
-        "Path": "src\\CineBook.Api\\CineBook.Api.csproj",
-        "Action": "Start"
       }
     ]
   }
