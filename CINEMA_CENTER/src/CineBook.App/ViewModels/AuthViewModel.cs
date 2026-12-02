@@ -33,10 +33,19 @@ public partial class AuthViewModel : ViewModelBase
     public override async Task OnNavigatedToAsync(object? parameter)
     {
         SelectedTab = parameter is AuthTab.SignUp ? 1 : 0;
-        try { foreach (var m in await _movies.GetNowShowingAsync()) WallMovies.Add(m); }
+        WallMovies.Clear();
+        try
+        {
+            var nowShowing = await _movies.GetNowShowingAsync();
+            var comingSoon = await _movies.GetComingSoonAsync();
+
+            foreach (var m in nowShowing.Concat(comingSoon).DistinctBy(m => m.Id))
+            {
+                WallMovies.Add(m);
+            }
+        }
         catch { /* Không có phim: nền chỉ còn gradient */ }
     }
-
     partial void OnSelectedTabChanged(int value) => ServerError = null;
 
     [RelayCommand]
