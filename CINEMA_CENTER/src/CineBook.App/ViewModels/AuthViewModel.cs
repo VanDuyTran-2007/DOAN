@@ -11,6 +11,8 @@ namespace CineBook.ViewModels;
 /// <summary>Trang Đăng nhập / Đăng ký (full cửa sổ, ẩn header).</summary>
 public partial class AuthViewModel : ViewModelBase
 {
+    private const string ServerTimeoutMessage =
+        "Máy chủ CineBook phản hồi quá lâu. Hãy kiểm tra kết nối rồi thử lại sau ít giây.";
     private readonly IAuthService _auth;
     private readonly ISocialAuthService _social;
     private readonly INavigationService _nav;
@@ -71,6 +73,7 @@ public partial class AuthViewModel : ViewModelBase
             _toast.Show($"Xin chào, {r.User?.FullName}!", ToastKind.Success);
             LeaveAfterSuccess(r.User);
         }
+        catch (OperationCanceledException) { ServerError = ServerTimeoutMessage; }
         catch (Exception ex) { ServerError = "Không kết nối được máy chủ: " + ex.Message; }
         finally { IsBusy = false; }
     }
@@ -89,6 +92,7 @@ public partial class AuthViewModel : ViewModelBase
             _toast.Show("Đăng ký thành công, chào mừng bạn đến CineBook!", ToastKind.Success);
             LeaveAfterSuccess(r.User);
         }
+        catch (OperationCanceledException) { ServerError = ServerTimeoutMessage; }
         catch (Exception ex) { ServerError = "Không kết nối được máy chủ: " + ex.Message; }
         finally { IsBusy = false; }
     }
@@ -119,6 +123,7 @@ public partial class AuthViewModel : ViewModelBase
             LeaveAfterSuccess(result.User);
         }
         catch (OperationCanceledException) when (ct.IsCancellationRequested) { }
+        catch (OperationCanceledException) { ServerError = ServerTimeoutMessage; }
         catch (Exception) { ServerError = $"Không thể đăng nhập bằng {provider}. Vui lòng thử lại."; }
         finally { IsBusy = false; }
     }

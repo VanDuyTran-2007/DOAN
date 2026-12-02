@@ -52,12 +52,10 @@ public sealed class ApiAccountService : IAuthService, IAccountService, ISocialAu
 
         var result = await ApiTransport.ReadAsync<AuthResult>(response, ct);
         SetCurrentUser(result.User);
-        if (result.Success && result.User is not null)
+        if (result.Success && result.User is { RequiresPasswordSetup: false } user)
         {
             await ExchangeDesktopSessionAsync(ct);
-            // Lỗi tải tùy chọn địa phương không làm mất phiên đăng nhập thành công.
-            try { ApplyPreferredCity(await GetProfileAsync(ct)); }
-            catch (Exception ex) when (ex is HttpRequestException or CineBookApiException or TaskCanceledException) { }
+            if (ReferenceEquals(CurrentUser, user)) _ = LoadProfileAfterSignInAsync(user, _avatarRevision);
         }
         return result;
     }
@@ -95,7 +93,7 @@ public sealed class ApiAccountService : IAuthService, IAccountService, ISocialAu
                 if (!user.RequiresPasswordSetup)
                 {
                     await ExchangeDesktopSessionAsync(token);
-                    _ = LoadSocialProfileAsync(user, _avatarRevision);
+                    if (ReferenceEquals(CurrentUser, user)) _ = LoadProfileAfterSignInAsync(user, _avatarRevision);
                 }
             }
             return result;
@@ -120,7 +118,7 @@ public sealed class ApiAccountService : IAuthService, IAccountService, ISocialAu
         }
     }
 
-    private async Task LoadSocialProfileAsync(User user, long avatarRevision)
+    private async Task LoadProfileAfterSignInAsync(User user, long avatarRevision)
     {
         using var timeout = new CancellationTokenSource(TimeSpan.FromSeconds(15));
         try
@@ -155,7 +153,7 @@ public sealed class ApiAccountService : IAuthService, IAccountService, ISocialAu
             await api.CheckAsync(response, ct);
             var user = await ApiTransport.ReadAsync<User>(response, ct);
             SetCurrentUser(user);
-            if (!user.RequiresPasswordSetup) _ = LoadSocialProfileAsync(user, _avatarRevision);
+            if (!user.RequiresPasswordSetup) _ = LoadProfileAfterSignInAsync(user, _avatarRevision);
         }
         catch (Exception ex) when (ex is HttpRequestException or CineBookApiException or JsonException or OperationCanceledException)
         {
@@ -166,7 +164,9 @@ public sealed class ApiAccountService : IAuthService, IAccountService, ISocialAu
     private async Task ExchangeDesktopSessionAsync(CancellationToken ct)
     {
         if (client is not SessionHttpClient session) return;
-        try { await session.ExchangeAsync(ct); }
+        using var timeout = CancellationTokenSource.CreateLinkedTokenSource(ct);
+        timeout.CancelAfter(TimeSpan.FromSeconds(4));
+        try { await session.ExchangeAsync(timeout.Token); }
         catch (Exception ex) when (ex is HttpRequestException or JsonException or OperationCanceledException)
         {
             // Older API deployments still use the session cookie.
