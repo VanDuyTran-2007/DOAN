@@ -66,7 +66,12 @@ public partial class MovieDetailViewModel : ViewModelBase
             // Thanh chọn 7 ngày: mỗi lần chọn là nạp lại lịch chiếu.
             foreach (var d in DateOption.NextDays())
             {
-                d.PropertyChanged += (_, e) => { if (e.PropertyName == nameof(DateOption.IsSelected) && d.IsSelected && _ready) _ = Schedule.LoadAsync(); };
+                d.PropertyChanged += (_, e) =>
+                {
+                    if (e.PropertyName != nameof(DateOption.IsSelected) || !d.IsSelected) return;
+                    foreach (var other in Dates) if (other != d) other.IsSelected = false;
+                    if (_ready) _ = Schedule.LoadAsync();
+                };
                 Dates.Add(d);
             }
             BrandFilters.Add(NewFilter(null, "Tất cả hãng", true));
@@ -89,7 +94,12 @@ public partial class MovieDetailViewModel : ViewModelBase
     private BrandFilter NewFilter(string? id, string name, bool selected)
     {
         var f = new BrandFilter { Id = id, Name = name, IsSelected = selected };
-        f.PropertyChanged += (_, e) => { if (e.PropertyName == nameof(BrandFilter.IsSelected) && f.IsSelected && _ready) _ = Schedule.LoadAsync(); };
+        f.PropertyChanged += (_, e) =>
+        {
+            if (e.PropertyName != nameof(BrandFilter.IsSelected) || !f.IsSelected) return;
+            foreach (var other in BrandFilters) if (other != f) other.IsSelected = false;
+            if (_ready) _ = Schedule.LoadAsync();
+        };
         return f;
     }
 

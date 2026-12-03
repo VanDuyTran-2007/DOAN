@@ -34,7 +34,7 @@
 
                 <StackPanel Grid.Column="2" Margin="20" HorizontalAlignment="Center" VerticalAlignment="Center">
                     <Border Background="White" Padding="8" CornerRadius="8" HorizontalAlignment="Center">
-                        <ctl:QrPlaceholder Code="{Binding CompletedBooking.Code}" Width="150" Height="150" />
+                        <ctl:QrCodeView Code="{Binding CompletedBooking.Code}" Width="150" Height="150" />
                     </Border>
                     <TextBlock Text="Mã đặt vé" Style="{StaticResource TextCaption}" HorizontalAlignment="Center" Margin="0,12,0,0" />
                     <TextBlock Text="{Binding CompletedBooking.Code}" FontSize="22" FontWeight="ExtraBold" HorizontalAlignment="Center" />

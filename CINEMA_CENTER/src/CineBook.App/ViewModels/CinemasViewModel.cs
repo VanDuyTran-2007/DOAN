@@ -64,7 +64,12 @@ public partial class CinemasViewModel : ViewModelBase
 
         foreach (var d in DateOption.NextDays())
         {
-            d.PropertyChanged += (_, e) => { if (e.PropertyName == nameof(DateOption.IsSelected) && d.IsSelected && !_suspend) _ = Detail.LoadAsync(); };
+            d.PropertyChanged += (_, e) =>
+            {
+                if (e.PropertyName != nameof(DateOption.IsSelected) || !d.IsSelected) return;
+                foreach (var other in Dates) if (other != d) other.IsSelected = false;
+                if (!_suspend) _ = Detail.LoadAsync();
+            };
             Dates.Add(d);
         }
         Dates[0].IsSelected = true;
@@ -96,7 +101,12 @@ public partial class CinemasViewModel : ViewModelBase
     private BrandFilter NewFilter(string? id, string name, bool selected)
     {
         var f = new BrandFilter { Id = id, Name = name, IsSelected = selected };
-        f.PropertyChanged += (_, e) => { if (e.PropertyName == nameof(BrandFilter.IsSelected) && f.IsSelected && !_suspend) _ = CinemaList.LoadAsync(); };
+        f.PropertyChanged += (_, e) =>
+        {
+            if (e.PropertyName != nameof(BrandFilter.IsSelected) || !f.IsSelected) return;
+            foreach (var other in BrandFilters) if (other != f) other.IsSelected = false;
+            if (!_suspend) _ = CinemaList.LoadAsync();
+        };
         return f;
     }
 

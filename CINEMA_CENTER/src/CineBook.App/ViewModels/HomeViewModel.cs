@@ -174,7 +174,9 @@ public partial class HomeViewModel : ViewModelBase
         var f = new BrandFilter { Id = id, Name = name, IsSelected = selected };
         f.PropertyChanged += (_, e) =>
         {
-            if (e.PropertyName == nameof(BrandFilter.IsSelected) && f.IsSelected) _ = Nearby.LoadAsync();
+            if (e.PropertyName != nameof(BrandFilter.IsSelected) || !f.IsSelected) return;
+            foreach (var other in BrandFilters) if (other != f) other.IsSelected = false;
+            _ = Nearby.LoadAsync();
         };
         return f;
     }
