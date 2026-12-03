@@ -33,10 +33,10 @@ public class CineBookDbContext : DbContext
 	public DbSet<ExternalLogin> ExternalLogins => Set<ExternalLogin>();
 	public DbSet<DesktopSession> DesktopSessions => Set<DesktopSession>();
 
-    public CineBookDbContext(DbContextOptions<CineBookDbContext> options)
-        : base(options)
-    {
-    }
+	public CineBookDbContext(DbContextOptions<CineBookDbContext> options)
+		: base(options)
+	{
+	}
 
 	protected CineBookDbContext(DbContextOptions options) : base(options)
 	{
