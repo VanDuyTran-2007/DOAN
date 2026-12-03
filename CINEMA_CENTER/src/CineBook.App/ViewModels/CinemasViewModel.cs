@@ -3,6 +3,7 @@ using CineBook.Models;
 using CineBook.Navigation;
 using CineBook.Services;
 using CineBook.Services.Interfaces;
+using CineBook.Services.Mock;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 
@@ -15,6 +16,9 @@ public partial class CinemasViewModel : ViewModelBase
     private readonly IShowtimeService _showtimes;
     private readonly INavigationService _nav;
     private readonly AppState _state;
+    private readonly ILocationService _location;
+    private readonly CancellationTokenSource _page = new();
+    private Task<GeoLocation?>? _deviceLocation;
     private bool _suspend = true;
     private string? _pendingCinemaId;
 
@@ -23,7 +27,7 @@ public partial class CinemasViewModel : ViewModelBase
 
     public CinemasViewModel(ICinemaService cinemas, IShowtimeService showtimes, INavigationService nav, AppState state, ILocationService location)
     {
-        _cinemas = cinemas; _showtimes = showtimes; _nav = nav; _state = state;
+        _cinemas = cinemas; _showtimes = showtimes; _nav = nav; _state = state; _location = location;
         CinemaList = new SectionState<Cinema>(LoadCinemasAsync);
         Detail = new SectionState<MovieShowtimes>(LoadDetailAsync);
         Cities = [AllCities, .. location.Cities.Select(c => new FilterOption<string>(c.City, c.City))];
@@ -49,6 +53,8 @@ public partial class CinemasViewModel : ViewModelBase
     public override async Task OnNavigatedToAsync(object? parameter)
     {
         _pendingCinemaId = (parameter as CinemasArgs)?.CinemaId;
+        // Hỏi vị trí song song với tải dữ liệu; người đã chọn thành phố trong tài khoản thì dùng thành phố đó.
+        if (_state.PreferredCity is null) _deviceLocation = _location.GetCurrentLocationAsync(_page.Token);
         try
         {
             BrandFilters.Add(NewFilter(null, "Tất cả hãng", true));
@@ -71,7 +77,21 @@ public partial class CinemasViewModel : ViewModelBase
         await CinemaList.LoadAsync();
     }
 
-    public override void OnNavigatedFrom() { CinemaList.Cancel(); Detail.Cancel(); }
+    public override void OnNavigatedFrom() { _page.Cancel(); CinemaList.Cancel(); Detail.Cancel(); }
+
+    // Điểm gốc để xếp rạp gần → xa: vị trí Windows nếu nằm trong thành phố đang lọc, không thì tâm thành phố.
+    private async Task<GeoLocation> OriginAsync(CancellationToken ct)
+    {
+        GeoLocation? device = null;
+        if (_deviceLocation is { } pending)
+        {
+            try { device = await pending.WaitAsync(TimeSpan.FromSeconds(2), ct); }
+            catch (Exception) when (!ct.IsCancellationRequested) { /* Chưa có vị trí: dùng tâm thành phố */ }
+        }
+        var city = SelectedCityOption.Value;
+        if (device is not null && (city is null || device.City == city)) return device;
+        return _location.Cities.FirstOrDefault(c => c.City == city) ?? _state.SelectedCity ?? _location.Cities[0];
+    }
 
     private BrandFilter NewFilter(string? id, string name, bool selected)
     {
@@ -108,12 +128,16 @@ public partial class CinemasViewModel : ViewModelBase
 
         var result = all.Where(c => SelectedDistrictOption.Value is null || c.District == SelectedDistrictOption.Value).ToList();
 
-        if (_pendingCinemaId is not null)
-        {
-            SelectedCinema = result.FirstOrDefault(c => c.Id == _pendingCinemaId);
-            _pendingCinemaId = null;
-        }
-        else if (SelectedCinema is not null && result.All(c => c.Id != SelectedCinema.Id)) SelectedCinema = null;
+        var origin = await OriginAsync(ct);
+        ct.ThrowIfCancellationRequested();
+        foreach (var c in result) c.DistanceKm = CinemaDistance.Kilometers(origin.Latitude, origin.Longitude, c.Latitude, c.Longitude);
+        result = result.OrderBy(c => c.DistanceKm).ToList();
+
+        // Giữ rạp đang xem nếu còn trong danh sách, không thì chọn sẵn rạp gần nhất để cột phải không bỏ trống.
+        var wanted = _pendingCinemaId ?? SelectedCinema?.Id;
+        _pendingCinemaId = null;
+        var selected = result.FirstOrDefault(c => c.Id == wanted) ?? result.FirstOrDefault();
+        if (SelectedCinema?.Id != selected?.Id) SelectedCinema = selected;
         return result;
     }
 

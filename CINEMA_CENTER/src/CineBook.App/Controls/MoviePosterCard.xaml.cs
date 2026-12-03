@@ -25,6 +25,8 @@ public partial class MoviePosterCard : UserControl
             _previewHost?.Forget(this);
             _previewHost = null;
         };
+        // Poster luôn giữ tỉ lệ 2:3 khi thẻ giãn theo cột của lưới.
+        PosterAnchor.SizeChanged += (_, e) => { if (e.WidthChanged) PosterAnchor.Height = Math.Round(e.NewSize.Width * 1.5); };
         MouseEnter += (_, _) => _previewHost?.PointerEntered(this);
         MouseLeave += (_, _) => _previewHost?.PointerLeft(this);
     }

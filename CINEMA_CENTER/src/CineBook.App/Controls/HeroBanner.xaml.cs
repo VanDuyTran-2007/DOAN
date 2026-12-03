@@ -47,6 +47,23 @@ public partial class HeroBanner : UserControl
         });
     }
 
+    // Banner hẹp thì ẩn bảng suất để không đè lên chữ; nút "Đặt vé ngay" vẫn dẫn tới lịch chiếu.
+    private void OnSizeChanged(object sender, SizeChangedEventArgs e) => ShowtimeHost.Visibility = e.NewSize.Width >= 1060 ? Visibility.Visible : Visibility.Collapsed;
+
+    // Đang đọc hoặc chọn giờ thì không tự chuyển phim.
+    private void OnPanelEnter(object sender, MouseEventArgs e) => _vm?.PauseHeroRotation();
+
+    private void OnPanelLeave(object sender, MouseEventArgs e)
+    {
+        if (!ShowtimePanel.IsKeyboardFocusWithin) _vm?.ResumeHeroRotation();
+    }
+
+    private void OnPanelFocusChanged(object sender, DependencyPropertyChangedEventArgs e)
+    {
+        if (e.NewValue is true) _vm?.PauseHeroRotation();
+        else if (!ShowtimePanel.IsMouseOver) _vm?.ResumeHeroRotation();
+    }
+
     private void OnPointerDown(object sender, MouseButtonEventArgs e)
     {
         if (_settling || DataContext is not HomeViewModel vm || vm.HeroAtOffset(1) is null) return;

@@ -485,6 +485,43 @@
         <Setter Property="CornerRadius" Value="8" />
     </Style>
 
+    <!-- Bộ lọc dạng chip cho danh sách chọn một: giữ nguyên ItemsSource + SelectedItem, dùng được phím mũi tên -->
+    <Style x:Key="ChipListItem" TargetType="ListBoxItem">
+        <Setter Property="AutomationProperties.Name" Value="{Binding Label}" />
+        <Setter Property="Foreground" Value="{StaticResource TextSecondary}" />
+        <Setter Property="Cursor" Value="Hand" />
+        <Setter Property="FocusVisualStyle" Value="{x:Null}" />
+        <Setter Property="Template">
+            <Setter.Value>
+                <ControlTemplate TargetType="ListBoxItem">
+                    <Border x:Name="Bd" CornerRadius="999" BorderThickness="1" BorderBrush="{StaticResource NavyBorder}" Background="Transparent" Padding="14,7" Margin="0,0,8,8">
+                        <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center" />
+                    </Border>
+                    <ControlTemplate.Triggers>
+                        <Trigger Property="IsMouseOver" Value="True"><Setter TargetName="Bd" Property="Background" Value="{StaticResource NavySurface}" /></Trigger>
+                        <Trigger Property="IsSelected" Value="True">
+                            <Setter TargetName="Bd" Property="Background" Value="{StaticResource Burgundy}" />
+                            <Setter TargetName="Bd" Property="BorderBrush" Value="{StaticResource BurgundyHover}" />
+                            <Setter Property="Foreground" Value="{StaticResource TextPrimary}" />
+                        </Trigger>
+                        <Trigger Property="IsKeyboardFocused" Value="True"><Setter TargetName="Bd" Property="BorderBrush" Value="{StaticResource FocusRing}" /></Trigger>
+                    </ControlTemplate.Triggers>
+                </ControlTemplate>
+            </Setter.Value>
+        </Setter>
+    </Style>
+    <Style x:Key="ChipList" TargetType="ListBox">
+        <Setter Property="IsTabStop" Value="False" />
+        <Setter Property="DisplayMemberPath" Value="Label" />
+        <Setter Property="ItemContainerStyle" Value="{StaticResource ChipListItem}" />
+        <Setter Property="ItemsPanel">
+            <Setter.Value><ItemsPanelTemplate><WrapPanel IsItemsHost="True" /></ItemsPanelTemplate></Setter.Value>
+        </Setter>
+        <Setter Property="Template">
+            <Setter.Value><ControlTemplate TargetType="ListBox"><ItemsPresenter /></ControlTemplate></Setter.Value>
+        </Setter>
+    </Style>
+
     <!-- Chip lọc dạng RadioButton (chọn 1 trong nhóm) -->
     <Style x:Key="ChipRadio" TargetType="RadioButton">
         <Setter Property="FontFamily" Value="{StaticResource AppFont}" />

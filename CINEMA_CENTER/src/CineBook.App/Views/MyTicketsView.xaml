@@ -4,18 +4,23 @@
              xmlns:ctl="clr-namespace:CineBook.Controls">
     <!-- DataContext = MyTicketsViewModel -->
     <ScrollViewer VerticalScrollBarVisibility="Auto">
-        <StackPanel Margin="40,28,40,48" MaxWidth="900" HorizontalAlignment="Left">
+        <StackPanel Margin="40,28,40,48" MaxWidth="900">
             <TextBlock Text="Vé của tôi" Style="{StaticResource TextH1}" Margin="0,0,0,16" />
 
             <!-- Chưa đăng nhập -->
-            <StackPanel Visibility="{Binding IsSignedIn, Converter={StaticResource InvBoolToVis}}" Margin="0,40">
-                <TextBlock Text="Bạn cần đăng nhập để xem vé đã đặt." Style="{StaticResource TextSecondaryBody}" />
-                <Button Content="Đăng nhập" Style="{StaticResource PrimaryButton}" Command="{Binding SignInCommand}" HorizontalAlignment="Left" Margin="0,12,0,0" />
+            <StackPanel Visibility="{Binding IsSignedIn, Converter={StaticResource InvBoolToVis}}" HorizontalAlignment="Center" Margin="0,120,0,0">
+                <Border Width="96" Height="96" CornerRadius="48" Background="{StaticResource NavySurface}" BorderBrush="{StaticResource NavyBorder}"
+                        BorderThickness="1" HorizontalAlignment="Center" Margin="0,0,0,18">
+                    <Path Data="{StaticResource IconTicket}" Fill="{StaticResource TextSecondary}" Width="42" Height="42" Stretch="Uniform" />
+                </Border>
+                <TextBlock Text="Bạn cần đăng nhập để xem vé đã đặt." Style="{StaticResource TextSecondaryBody}" HorizontalAlignment="Center" />
+                <Button Content="Đăng nhập" Style="{StaticResource PrimaryButton}" Command="{Binding SignInCommand}" HorizontalAlignment="Center" Margin="0,16,0,0" Padding="28,10" />
             </StackPanel>
 
             <ctl:StatefulContent Visibility="{Binding IsSignedIn, Converter={StaticResource BoolToVis}}" IsLoading="{Binding Tickets.IsLoading}"
                                  IsEmpty="{Binding Tickets.IsEmpty}" IsError="{Binding Tickets.IsError}" ErrorText="{Binding Tickets.Error}"
-                                 RetryCommand="{Binding RetryCommand}" EmptyText="Bạn chưa có vé nào" MinHeight="200">
+                                 RetryCommand="{Binding RetryCommand}" EmptyText="Bạn chưa có vé nào" MinHeight="420"
+                                 EmptyActionText="Xem phim đang chiếu" EmptyActionCommand="{Binding GoHomeCommand}">
                 <ctl:StatefulContent.Skeleton>
                     <StackPanel><ctl:SkeletonBox Height="110" Margin="0,0,0,12" /><ctl:SkeletonBox Height="110" Margin="0,0,0,12" /></StackPanel>
                 </ctl:StatefulContent.Skeleton>

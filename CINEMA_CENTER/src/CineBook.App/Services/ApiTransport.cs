@@ -21,11 +21,23 @@ public sealed class ApiTransport(HttpClient http)
         Converters = { new JsonStringEnumConverter() }
     };
 
-    internal async Task<T> GetAsync<T>(string path, CancellationToken ct)
+    internal Task<T> GetAsync<T>(string path, CancellationToken ct)
     {
-        using var response = await http.GetAsync(path, ct);
-        await CheckAsync(response, ct);
-        return await ReadAsync<T>(response, ct);
+        ct.ThrowIfCancellationRequested();
+        // Rời trang hoặc đổi phim chỉ ngừng chờ, không cắt ngang yêu cầu HTTP (tránh Visual Studio dừng ở
+        // TaskCanceledException). Yêu cầu bỏ dở vẫn bị giới hạn bởi HttpClient.Timeout.
+        var request = FetchAsync<T>(path);
+        _ = request.ContinueWith(static failed => { _ = failed.Exception; },
+            CancellationToken.None, TaskContinuationOptions.OnlyOnFaulted | TaskContinuationOptions.ExecuteSynchronously,
+            TaskScheduler.Default);
+        return request.WaitAsync(ct);
+    }
+
+    private async Task<T> FetchAsync<T>(string path)
+    {
+        using var response = await http.GetAsync(path, CancellationToken.None);
+        await CheckAsync(response, CancellationToken.None);
+        return await ReadAsync<T>(response, CancellationToken.None);
     }
 
     internal async Task CheckAsync(HttpResponseMessage response, CancellationToken ct)

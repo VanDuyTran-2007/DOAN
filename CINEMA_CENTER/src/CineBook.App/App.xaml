@@ -32,6 +32,7 @@
             <conv:BackdropBrushConverter x:Key="BackdropBrush" />
             <conv:FirstLetterConverter x:Key="FirstLetter" />
             <conv:ShowtimeSelectedConverter x:Key="ShowtimeSelected" />
+            <conv:SameValueConverter x:Key="SameValue" />
 
             <!-- Map ViewModel → View. Mỗi giai đoạn bổ sung thêm DataTemplate ở đây. -->
             <DataTemplate DataType="{x:Type vm:HomeViewModel}"><views:HomeView /></DataTemplate>

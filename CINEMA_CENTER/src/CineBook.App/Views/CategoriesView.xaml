@@ -5,7 +5,7 @@
     <!-- DataContext = CategoriesViewModel -->
     <ctl:CinematicPreviewHost BookMovieCommand="{Binding BookMovieCommand}">
     <ScrollViewer VerticalScrollBarVisibility="Auto">
-        <StackPanel Margin="40,28,40,48">
+        <StackPanel Margin="40,28,32,48">
             <StackPanel Orientation="Horizontal">
                 <TextBlock Text="{Binding Title}" Style="{StaticResource TextH1}" />
                 <TextBlock Style="{StaticResource TextCaption}" VerticalAlignment="Bottom" Margin="14,0,0,8">
@@ -13,50 +13,49 @@
                 </TextBlock>
             </StackPanel>
 
-            <!-- Bộ lọc -->
-            <WrapPanel Margin="0,16,0,8">
-                <StackPanel Margin="0,0,16,8" Width="190">
-                    <TextBlock Text="Thể loại" Style="{StaticResource FieldLabel}" Margin="0,0,0,5" />
-                    <ComboBox ItemsSource="{Binding Genres}" SelectedItem="{Binding SelectedGenre, Mode=TwoWay}">
-                        <ComboBox.ItemTemplate><DataTemplate><TextBlock Text="{Binding Label}" /></DataTemplate></ComboBox.ItemTemplate>
-                    </ComboBox>
-                </StackPanel>
-                <StackPanel Margin="0,0,16,8" Width="160">
-                    <TextBlock Text="Trạng thái" Style="{StaticResource FieldLabel}" Margin="0,0,0,5" />
-                    <ComboBox ItemsSource="{Binding Statuses}" SelectedItem="{Binding SelectedStatus, Mode=TwoWay}">
-                        <ComboBox.ItemTemplate><DataTemplate><TextBlock Text="{Binding Label}" /></DataTemplate></ComboBox.ItemTemplate>
-                    </ComboBox>
-                </StackPanel>
-                <StackPanel Margin="0,0,16,8" Width="160">
-                    <TextBlock Text="Định dạng" Style="{StaticResource FieldLabel}" Margin="0,0,0,5" />
-                    <ComboBox ItemsSource="{Binding Formats}" SelectedItem="{Binding SelectedFormat, Mode=TwoWay}">
-                        <ComboBox.ItemTemplate><DataTemplate><TextBlock Text="{Binding Label}" /></DataTemplate></ComboBox.ItemTemplate>
-                    </ComboBox>
-                </StackPanel>
-                <StackPanel Margin="0,0,16,8" Width="180">
-                    <TextBlock Text="Sắp xếp" Style="{StaticResource FieldLabel}" Margin="0,0,0,5" />
-                    <ComboBox ItemsSource="{Binding Sorts}" SelectedItem="{Binding SelectedSort, Mode=TwoWay}">
-                        <ComboBox.ItemTemplate><DataTemplate><TextBlock Text="{Binding Label}" /></DataTemplate></ComboBox.ItemTemplate>
-                    </ComboBox>
-                </StackPanel>
-            </WrapPanel>
+            <!-- Bộ lọc dạng chip -->
+            <StackPanel Margin="0,16,0,4">
+                <DockPanel>
+                    <TextBlock Text="Thể loại" Style="{StaticResource FieldLabel}" Width="86" Margin="0,8,0,0" VerticalAlignment="Top" />
+                    <ListBox Style="{StaticResource ChipList}" ItemsSource="{Binding Genres}" SelectedItem="{Binding SelectedGenre, Mode=TwoWay}"
+                             AutomationProperties.Name="Thể loại" />
+                </DockPanel>
+                <WrapPanel>
+                <DockPanel Margin="0,0,28,0">
+                    <TextBlock Text="Trạng thái" Style="{StaticResource FieldLabel}" Width="86" Margin="0,8,0,0" VerticalAlignment="Top" />
+                    <ListBox Style="{StaticResource ChipList}" ItemsSource="{Binding Statuses}" SelectedItem="{Binding SelectedStatus, Mode=TwoWay}"
+                             AutomationProperties.Name="Trạng thái" />
+                </DockPanel>
+                <DockPanel Margin="0,0,28,0">
+                    <TextBlock Text="Định dạng" Style="{StaticResource FieldLabel}" Width="86" Margin="0,8,0,0" VerticalAlignment="Top" />
+                    <ListBox Style="{StaticResource ChipList}" ItemsSource="{Binding Formats}" SelectedItem="{Binding SelectedFormat, Mode=TwoWay}"
+                             AutomationProperties.Name="Định dạng" />
+                </DockPanel>
+                <DockPanel>
+                    <TextBlock Text="Sắp xếp" Style="{StaticResource FieldLabel}" Width="86" Margin="0,8,0,0" VerticalAlignment="Top" />
+                    <ListBox Style="{StaticResource ChipList}" ItemsSource="{Binding Sorts}" SelectedItem="{Binding SelectedSort, Mode=TwoWay}"
+                             AutomationProperties.Name="Sắp xếp" />
+                </DockPanel>
+                </WrapPanel>
+            </StackPanel>
 
             <ctl:StatefulContent IsLoading="{Binding IsLoading}" IsEmpty="{Binding IsEmpty}" IsError="{Binding IsError}" ErrorText="{Binding Error}"
-                                 RetryCommand="{Binding RetryCommand}" EmptyText="Không có phim phù hợp với bộ lọc" MinHeight="300">
+                                 RetryCommand="{Binding RetryCommand}" EmptyText="Không có phim phù hợp với bộ lọc" MinHeight="300"
+                                 EmptyActionText="Xóa bộ lọc" EmptyActionCommand="{Binding ResetFiltersCommand}">
                 <ctl:StatefulContent.Skeleton>
-                    <WrapPanel>
+                    <ctl:AutoColumnPanel>
                         <StackPanel Width="170" Margin="8,12"><ctl:SkeletonBox Height="255" /><ctl:SkeletonBox Height="14" Margin="0,10,40,0" /></StackPanel>
                         <StackPanel Width="170" Margin="8,12"><ctl:SkeletonBox Height="255" /><ctl:SkeletonBox Height="14" Margin="0,10,40,0" /></StackPanel>
                         <StackPanel Width="170" Margin="8,12"><ctl:SkeletonBox Height="255" /><ctl:SkeletonBox Height="14" Margin="0,10,40,0" /></StackPanel>
                         <StackPanel Width="170" Margin="8,12"><ctl:SkeletonBox Height="255" /><ctl:SkeletonBox Height="14" Margin="0,10,40,0" /></StackPanel>
-                    </WrapPanel>
+                    </ctl:AutoColumnPanel>
                 </ctl:StatefulContent.Skeleton>
                 <StackPanel>
                     <ItemsControl ItemsSource="{Binding Items}">
-                        <ItemsControl.ItemsPanel><ItemsPanelTemplate><WrapPanel /></ItemsPanelTemplate></ItemsControl.ItemsPanel>
+                        <ItemsControl.ItemsPanel><ItemsPanelTemplate><ctl:AutoColumnPanel /></ItemsPanelTemplate></ItemsControl.ItemsPanel>
                         <ItemsControl.ItemTemplate>
                             <DataTemplate>
-                                <ctl:MoviePosterCard OpenCommand="{Binding DataContext.OpenMovieCommand, RelativeSource={RelativeSource AncestorType=ctl:StatefulContent}}"
+                                <ctl:MoviePosterCard Width="Auto" OpenCommand="{Binding DataContext.OpenMovieCommand, RelativeSource={RelativeSource AncestorType=ctl:StatefulContent}}"
                                                      RemindCommand="{Binding DataContext.RemindCommand, RelativeSource={RelativeSource AncestorType=ctl:StatefulContent}}" />
                             </DataTemplate>
                         </ItemsControl.ItemTemplate>

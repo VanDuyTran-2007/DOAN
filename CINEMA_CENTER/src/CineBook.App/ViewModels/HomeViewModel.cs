@@ -24,27 +24,37 @@ public partial class BrandFilter : ObservableObject
     [ObservableProperty] private bool _isSelected;
 }
 
+/// <summary>Một rạp gần người dùng và các giờ chiếu hôm nay của phim đang hiện trên banner.</summary>
+public class NearbyShowtimes
+{
+    public required Cinema Cinema { get; init; }
+    public required IReadOnlyList<Showtime> Times { get; init; }
+}
+
 public partial class HomeViewModel : ViewModelBase
 {
     private readonly IMovieService _movies;
     private readonly ICinemaService _cinemas;
     private readonly ILocationService _location;
+    private readonly IShowtimeService _showtimes;
     private readonly INavigationService _nav;
     private readonly IToastService _toast;
     private readonly AppState _state;
     private readonly DispatcherTimer _heroTimer = new() { Interval = TimeSpan.FromSeconds(6) };
     private IReadOnlyList<Cinema>? _nearbyCache;
+    private readonly Dictionary<string, IReadOnlyList<Showtime>> _todayShowtimes = [];
     private bool _suppressCityReload;
 
-    public HomeViewModel(IMovieService movies, ICinemaService cinemas, ILocationService location,
+    public HomeViewModel(IMovieService movies, ICinemaService cinemas, ILocationService location, IShowtimeService showtimes,
                          INavigationService nav, IToastService toast, AppState state)
     {
-        _movies = movies; _cinemas = cinemas; _location = location; _nav = nav; _toast = toast; _state = state;
+        _movies = movies; _cinemas = cinemas; _location = location; _showtimes = showtimes; _nav = nav; _toast = toast; _state = state;
 
         NowShowing = new SectionState<Movie>(ct => movies.GetNowShowingAsync(ct));
         Hot = new SectionState<Movie>(ct => movies.GetHotAsync(ct));
         ComingSoon = new SectionState<Movie>(ct => movies.GetComingSoonAsync(ct));
         Nearby = new SectionState<Cinema>(LoadNearbyAsync);
+        HeroShowtimes = new SectionState<NearbyShowtimes>(LoadHeroShowtimesAsync);
 
         _heroTimer.Tick += (_, _) => NextHero();
         _state.PropertyChanged += OnStateChanged;
@@ -54,6 +64,8 @@ public partial class HomeViewModel : ViewModelBase
     public SectionState<Movie> Hot { get; }
     public SectionState<Movie> ComingSoon { get; }
     public SectionState<Cinema> Nearby { get; }
+    public SectionState<NearbyShowtimes> HeroShowtimes { get; }
+    public string TodayText => "Hôm nay " + DateTime.Today.ToString("dd/MM") + " · gần nhất trước";
 
     public ObservableCollection<Movie> HeroMovies { get; } = [];
     public ObservableCollection<HeroDot> HeroDots { get; } = [];
@@ -75,7 +87,7 @@ public partial class HomeViewModel : ViewModelBase
         _page.Cancel();
         _heroTimer.Stop();
         _state.PropertyChanged -= OnStateChanged;
-        NowShowing.Cancel(); Hot.Cancel(); ComingSoon.Cancel(); Nearby.Cancel();
+        NowShowing.Cancel(); Hot.Cancel(); ComingSoon.Cancel(); Nearby.Cancel(); HeroShowtimes.Cancel();
     }
 
     // ---------- Hero carousel ----------
@@ -99,6 +111,7 @@ public partial class HomeViewModel : ViewModelBase
         _heroIndex = (index % HeroMovies.Count + HeroMovies.Count) % HeroMovies.Count;
         CurrentHero = HeroMovies[_heroIndex];
         foreach (var d in HeroDots) d.IsActive = d.Index == _heroIndex;
+        _ = HeroShowtimes.LoadAsync();
     }
 
     private void NextHero() => ShowHero(_heroIndex + 1);
@@ -108,6 +121,11 @@ public partial class HomeViewModel : ViewModelBase
         : HeroMovies[(_heroIndex + offset + HeroMovies.Count) % HeroMovies.Count];
 
     internal void PauseHeroRotation() => _heroTimer.Stop();
+
+    internal void ResumeHeroRotation()
+    {
+        if (!_page.IsCancellationRequested && HeroMovies.Count > 0) _heroTimer.Start();
+    }
 
     internal void MoveHero(int offset)
     {
@@ -148,7 +166,7 @@ public partial class HomeViewModel : ViewModelBase
         }
         catch (OperationCanceledException) when (_page.IsCancellationRequested) { return; }
         catch { LocationText = "Không xác định được vị trí – hãy chọn thành phố thủ công"; }
-        if (!_page.IsCancellationRequested) await Nearby.LoadAsync();
+        if (!_page.IsCancellationRequested) await Task.WhenAll(Nearby.LoadAsync(), ReloadHeroShowtimesAsync());
     }
 
     private BrandFilter NewFilter(string? id, string name, bool selected)
@@ -169,19 +187,45 @@ public partial class HomeViewModel : ViewModelBase
         _nearbyCache = null;
         LocationText = $"Thành phố: {_state.SelectedCity?.City}";
         _ = Nearby.LoadAsync();
+        _ = ReloadHeroShowtimesAsync();
+    }
+
+    private async Task<IReadOnlyList<Cinema>> GetNearbyCinemasAsync(CancellationToken ct)
+    {
+        if (_nearbyCache is { } cached) return cached;
+        var city = _deviceLocation ?? _state.SelectedCity ?? _location.Cities[0];
+        var nearby = await _cinemas.GetNearbyAsync(city.Latitude, city.Longitude, 40, ct);
+        if (!ct.IsCancellationRequested) _nearbyCache = nearby;
+        return nearby;
     }
 
     private async Task<IReadOnlyList<Cinema>> LoadNearbyAsync(CancellationToken ct)
     {
-        if (_nearbyCache is null)
-        {
-            var city = _deviceLocation ?? _state.SelectedCity ?? _location.Cities[0];
-            var nearby = await _cinemas.GetNearbyAsync(city.Latitude, city.Longitude, 40);
-            if (ct.IsCancellationRequested) return [];
-            _nearbyCache = nearby;
-        }
+        var nearby = await GetNearbyCinemasAsync(ct);
         var brandId = BrandFilters.FirstOrDefault(b => b.IsSelected)?.Id;
-        return _nearbyCache.Where(c => brandId is null || c.BrandId == brandId).ToList();
+        return nearby.Where(c => brandId is null || c.BrandId == brandId).ToList();
+    }
+
+    // ---------- Suất gần bạn hôm nay (trên banner) ----------
+    private Task ReloadHeroShowtimesAsync() => CurrentHero is null ? Task.CompletedTask : HeroShowtimes.LoadAsync();
+
+    private async Task<IReadOnlyList<NearbyShowtimes>> LoadHeroShowtimesAsync(CancellationToken ct)
+    {
+        if (CurrentHero is not { } movie) return [];
+        if (!_todayShowtimes.TryGetValue(movie.Id, out var today))
+        {
+            today = await _showtimes.GetShowtimesAsync(movie.Id, null, DateTime.Today, ct);
+            _todayShowtimes[movie.Id] = today;
+        }
+        var nearby = await GetNearbyCinemasAsync(ct);
+        var now = DateTimeOffset.Now;
+        return nearby.OrderBy(c => c.DistanceKm ?? double.MaxValue)
+                     .Select(c => new NearbyShowtimes
+                     {
+                         Cinema = c,
+                         Times = today.Where(s => s.CinemaId == c.Id && s.StartTime > now).OrderBy(s => s.StartTime).Take(4).ToList()
+                     })
+                     .Where(x => x.Times.Count > 0).Take(3).ToList();
     }
 
 
@@ -207,6 +251,9 @@ public partial class HomeViewModel : ViewModelBase
         // TODO-BACKEND: POST /api/me/reminders body {movieId} → 204. Cần đăng nhập.
         _toast.Show($"Đã bật nhắc lịch khởi chiếu \"{movie.Title}\"", ToastKind.Success);
     }
+
+    [RelayCommand] private void BookShowtime(Showtime showtime) => _nav.NavigateTo<BookingViewModel>(new BookingArgs(showtime.Id, Step: 2));
+    [RelayCommand] private Task RetryHeroShowtimes() { _todayShowtimes.Clear(); _nearbyCache = null; return HeroShowtimes.LoadAsync(); }
 
     [RelayCommand] private void OpenCinema(Cinema cinema) => _nav.NavigateTo<CinemasViewModel>(new CinemasArgs(cinema.Id));
 

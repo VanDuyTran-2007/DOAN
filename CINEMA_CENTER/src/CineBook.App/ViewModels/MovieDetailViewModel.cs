@@ -36,15 +36,25 @@ public partial class MovieDetailViewModel : ViewModelBase
     [ObservableProperty] private string? _loadError;
 
     public bool IsComingSoon => Movie?.Status == MovieStatus.ComingSoon;
+
+    // Suất đang chọn trong khung bên phải; thanh dưới cùng tóm tắt và dẫn tới sơ đồ ghế.
+    [ObservableProperty, NotifyPropertyChangedFor(nameof(HasSelection), nameof(SelectionTitle), nameof(SelectionDetail))]
+    private Showtime? _selectedShowtime;
+
+    public bool HasSelection => SelectedShowtime is not null;
+    public string SelectionTitle => SelectedShowtime is { } s
+        ? $"{s.TimeText} · {Schedule.Items.FirstOrDefault(c => c.Cinema.Id == s.CinemaId)?.Cinema.Name}"
+        : "";
+    public string SelectionDetail => SelectedShowtime is { } s
+        ? string.Join(" · ", new[] { s.StartTime.ToString("dd/MM"), s.FormatText, s.AuditoriumName, "từ " + Labels.Money(s.BasePrice) }.Where(t => t.Length > 0))
+        : "";
     public string CityText => _state.SelectedCity?.City ?? "";
-    internal bool OpenSchedule { get; private set; }
     internal bool PlayTrailerOnOpen { get; private set; }
 
     public override async Task OnNavigatedToAsync(object? parameter)
     {
         var args = parameter as MovieDetailArgs;
         var movieId = args?.MovieId ?? "";
-        OpenSchedule = args?.OpenSchedule == true;
         PlayTrailerOnOpen = args?.PlayTrailerOnOpen == true;
         IsBusy = true;
         try
@@ -92,6 +102,7 @@ public partial class MovieDetailViewModel : ViewModelBase
 
     private async Task<IReadOnlyList<CinemaShowtimes>> LoadScheduleAsync(CancellationToken ct)
     {
+        SelectedShowtime = null; // đổi ngày/hãng/thành phố thì bỏ lựa chọn cũ
         if (Movie is null) return [];
         var date = Dates.FirstOrDefault(d => d.IsSelected)?.Date ?? DateTime.Today;
         var brandId = BrandFilters.FirstOrDefault(b => b.IsSelected)?.Id;
@@ -105,7 +116,13 @@ public partial class MovieDetailViewModel : ViewModelBase
     }
 
     [RelayCommand]
-    private void Book(Showtime showtime) => _nav.NavigateTo<BookingViewModel>(new BookingArgs(showtime.Id));
+    private void SelectShowtime(Showtime showtime) => SelectedShowtime = showtime;
+
+    [RelayCommand]
+    private void BookSelected()
+    {
+        if (SelectedShowtime is { } showtime) _nav.NavigateTo<BookingViewModel>(new BookingArgs(showtime.Id, Step: 2));
+    }
 
     [RelayCommand]
     private void Remind()

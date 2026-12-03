@@ -3,7 +3,7 @@
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              x:Name="Root">
     <UserControl.Resources>
-        <!-- Nút menu: gạch chân burgundy khi active và khi hover (animation 150ms) -->
+        <!-- Nút menu: gạch chân đỏ khi active và khi hover (animation 150ms) -->
         <Style x:Key="MenuButton" TargetType="Button">
             <Setter Property="FontFamily" Value="{StaticResource AppFont}" />
             <Setter Property="FontSize" Value="14" />
@@ -57,7 +57,7 @@
                 <ColumnDefinition Width="Auto" />
             </Grid.ColumnDefinitions>
 
-            <!-- Logo chữ + gradient -->
+            <!-- Logo chữ -->
             <Button Grid.Column="0" Style="{StaticResource GhostButton}" Command="{Binding GoHomeCommand}" Padding="4,0" VerticalAlignment="Center">
                 <StackPanel Orientation="Horizontal">
                     <Path Data="{StaticResource IconTicket}" Fill="{StaticResource Burgundy}" Width="22" Height="22" Stretch="Uniform" Margin="0,0,8,0" VerticalAlignment="Center" />
@@ -67,36 +67,12 @@
 
             <!-- Menu giữa -->
             <StackPanel Grid.Column="1" Orientation="Horizontal" HorizontalAlignment="Center" Margin="24,0">
-                <Button Content="Đặt vé" Style="{StaticResource MenuButton}" Command="{Binding GoBookingCommand}"
-                        Tag="{Binding ActiveMenu, Converter={StaticResource Equals}, ConverterParameter=Booking}" />
-                <Button Content="Rạp chiếu" Style="{StaticResource MenuButton}" Command="{Binding GoCinemasCommand}"
-                        Tag="{Binding ActiveMenu, Converter={StaticResource Equals}, ConverterParameter=Cinemas}" />
-                <Button x:Name="CategoryButton" Style="{StaticResource MenuButton}" Command="{Binding ToggleCategoryCommand}"
-                        Tag="{Binding ActiveMenu, Converter={StaticResource Equals}, ConverterParameter=Categories}">
-                    <StackPanel Orientation="Horizontal">
-                        <TextBlock Text="Danh mục" Foreground="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}" />
-                        <Path Data="{StaticResource IconChevronDown}" Fill="{StaticResource TextSecondary}" Width="16" Height="16" Stretch="Uniform" Margin="2,1,0,0" />
-                    </StackPanel>
-                </Button>
                 <Button Content="Phim" Style="{StaticResource MenuButton}" Command="{Binding GoMoviesCommand}"
                         Tag="{Binding ActiveMenu, Converter={StaticResource Equals}, ConverterParameter=Movies}" />
-
-                <!-- Dropdown thể loại -->
-                <Popup IsOpen="{Binding IsCategoryOpen, Mode=TwoWay}" PlacementTarget="{Binding ElementName=CategoryButton}"
-                       Placement="Bottom" StaysOpen="False" AllowsTransparency="True" PopupAnimation="Fade">
-                    <Border Margin="0,6,12,12" Background="{StaticResource NavySurface}" BorderBrush="{StaticResource NavyBorder}"
-                            BorderThickness="1" CornerRadius="8" MinWidth="180" Padding="6">
-                        <Border.Effect><DropShadowEffect BlurRadius="18" ShadowDepth="4" Opacity="0.5" /></Border.Effect>
-                        <ItemsControl ItemsSource="{Binding Genres}">
-                            <ItemsControl.ItemTemplate>
-                                <DataTemplate>
-                                    <Button Content="{Binding}" Style="{StaticResource PopupMenuItem}"
-                                            Command="{Binding DataContext.GoGenreCommand, ElementName=Root}" CommandParameter="{Binding}" />
-                                </DataTemplate>
-                            </ItemsControl.ItemTemplate>
-                        </ItemsControl>
-                    </Border>
-                </Popup>
+                <Button Content="Rạp chiếu" Style="{StaticResource MenuButton}" Command="{Binding GoCinemasCommand}"
+                        Tag="{Binding ActiveMenu, Converter={StaticResource Equals}, ConverterParameter=Cinemas}" />
+                <Button Content="Vé của tôi" Style="{StaticResource MenuButton}" Command="{Binding GoMyTicketsCommand}"
+                        Tag="{Binding ActiveMenu, Converter={StaticResource Equals}, ConverterParameter=Tickets}" />
             </StackPanel>
 
             <!-- Bên phải: tìm kiếm, vị trí, tài khoản -->
@@ -137,11 +113,9 @@
                     <ComboBox.ItemTemplate><DataTemplate><TextBlock Text="{Binding City}" /></DataTemplate></ComboBox.ItemTemplate>
                 </ComboBox>
 
-                <!-- Chưa đăng nhập -->
-                <StackPanel Orientation="Horizontal" Visibility="{Binding IsSignedIn, Converter={StaticResource InvBoolToVis}}">
-                    <Button Content="Đăng nhập" Style="{StaticResource SecondaryButton}" Command="{Binding SignInCommand}" Padding="16,8" Margin="0,0,8,0" />
-                    <Button Content="Đăng ký" Style="{StaticResource PrimaryButton}" Command="{Binding SignUpCommand}" Padding="16,8" />
-                </StackPanel>
+                <!-- Chưa đăng nhập: một nút; đăng ký nằm trong trang đăng nhập -->
+                <Button Content="Đăng nhập" Style="{StaticResource SecondaryButton}" Command="{Binding SignInCommand}" Padding="16,8"
+                        Visibility="{Binding IsSignedIn, Converter={StaticResource InvBoolToVis}}" />
 
                 <!-- Đã đăng nhập: avatar + dropdown -->
                 <StackPanel Orientation="Horizontal" Visibility="{Binding IsSignedIn, Converter={StaticResource BoolToVis}}">
@@ -168,7 +142,6 @@
                             <Border.Effect><DropShadowEffect BlurRadius="18" ShadowDepth="4" Opacity="0.5" /></Border.Effect>
                             <StackPanel>
                                 <Button Content="Tài khoản" Style="{StaticResource PopupMenuItem}" Command="{Binding DataContext.GoAccountCommand, ElementName=Root}" />
-                                <Button Content="Vé của tôi" Style="{StaticResource PopupMenuItem}" Command="{Binding DataContext.GoMyTicketsCommand, ElementName=Root}" />
                                 <Button Content="Đăng xuất" Style="{StaticResource PopupMenuItem}" Command="{Binding DataContext.SignOutCommand, ElementName=Root}" />
                             </StackPanel>
                         </Border>

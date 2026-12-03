@@ -17,7 +17,7 @@ public record MovieDetailArgs(string MovieId)
     internal MovieDetailArgs ForHistory() => PlayTrailerOnOpen ? this with { PlayTrailerOnOpen = false } : this;
 }
 public record CinemasArgs(string? CinemaId = null);
-/// <param name="Step">Chỉ dùng cho dev/QA: mở thẳng bước 2/3/4.</param>
+/// <param name="Step">2 = mở thẳng sơ đồ ghế (đã chọn suất ở trang trước). 3/4 chỉ dùng cho dev/QA.</param>
 /// <param name="DevSeats">Chỉ dùng cho dev/QA: tự chọn sẵn các ghế, ví dụ "F5,F6".</param>
 public record BookingArgs(string ShowtimeId, int Step = 1, string? DevSeats = null)
 {

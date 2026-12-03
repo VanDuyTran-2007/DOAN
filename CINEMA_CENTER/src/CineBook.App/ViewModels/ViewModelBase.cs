@@ -57,7 +57,14 @@ public partial class SectionState<T> : ObservableObject
             foreach (var i in data) Items.Add(i);
             State = Items.Count == 0 ? LoadState.Empty : LoadState.Content;
         }
-        catch (OperationCanceledException) { }
+        catch (OperationCanceledException) when (ct.IsCancellationRequested) { }
+        catch (OperationCanceledException)
+        {
+            // Hết thời gian chờ (không phải do rời trang): báo lỗi để có nút Thử lại, không để khung tải quay mãi.
+            if (ct.IsCancellationRequested) return;
+            Error = "Máy chủ phản hồi quá chậm. Vui lòng thử lại.";
+            State = LoadState.Error;
+        }
         catch (Exception ex)
         {
             if (ct.IsCancellationRequested) return;
