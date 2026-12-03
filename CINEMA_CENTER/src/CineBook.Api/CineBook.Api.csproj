@@ -34,4 +34,9 @@
 		<Compile Include="..\CineBook.App\Services\Mock\MockData.cs" Link="DemoData\MockData.cs" />
 		<Compile Include="..\CineBook.App\Services\CinemaDistance.cs" Link="Shared\CinemaDistance.cs" />
 	</ItemGroup>
+	<ItemGroup>
+	  <Content Update="appsettings.json">
+	    <CopyToOutputDirectory>Never</CopyToOutputDirectory>
+	  </Content>
+	</ItemGroup>
 </Project>

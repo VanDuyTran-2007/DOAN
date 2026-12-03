@@ -244,18 +244,39 @@ public sealed class ApiBookingService(HttpClient http, IAuthService auth) : IBoo
         return booking;
     }
 
+    public async Task<Booking?> GetBookingAsync(string bookingId, CancellationToken ct = default)
+    {
+        var id = Uri.EscapeDataString(bookingId);
+        var res = await http.GetAsync($"api/bookings/{id}", ct);
+        if (!res.IsSuccessStatusCode) return null;
+        return await res.Content.ReadFromJsonAsync<Booking>(ApiJson.Options, ct);
+    }
+
+    public async Task<DemoCheckoutLink> CreateDemoCheckoutAsync(string bookingId, CancellationToken ct = default)
+    {
+        var id = Uri.EscapeDataString(bookingId);
+        var res = await http.PostAsync($"api/bookings/{id}/demo-checkout", null, ct);
+        if (!res.IsSuccessStatusCode)
+        {
+            var err = await res.Content.ReadAsStringAsync(ct);
+            throw new InvalidOperationException(string.IsNullOrWhiteSpace(err) ? "Không thể khởi tạo phiên thanh toán demo." : err.Trim('"'));
+        }
+        return (await res.Content.ReadFromJsonAsync<DemoCheckoutLink>(ApiJson.Options, ct))!;
+    }
+
     public async Task<PaymentResult> ConfirmPaymentAsync(string bookingId, PaymentMethod method, CancellationToken ct = default)
     {
-        var res = await http.PostAsJsonAsync($"api/bookings/{Uri.EscapeDataString(bookingId)}/pay", new { Method = method.ToString() }, ApiJson.Options, ct);
+        var id = Uri.EscapeDataString(bookingId);
+        var res = await http.PostAsJsonAsync($"api/bookings/{id}/pay", new { Method = method.ToString() }, ApiJson.Options, ct);
         return await res.Content.ReadFromJsonAsync<PaymentResult>(ApiJson.Options, ct)
                ?? new PaymentResult(false, "Thanh toán thất bại", null);
     }
 
     public async Task<IReadOnlyList<Booking>> GetMyTicketsAsync(CancellationToken ct = default)
     {
-        var userId = auth.CurrentUser?.Id;
-        var ids = string.Join(",", _sessionBookingIds);
-        var url = $"api/me/bookings?userId={Uri.EscapeDataString(userId ?? "")}&ids={Uri.EscapeDataString(ids)}";
+        var userId = Uri.EscapeDataString(auth.CurrentUser?.Id ?? "");
+        var ids = Uri.EscapeDataString(string.Join(",", _sessionBookingIds));
+        var url = $"api/me/bookings?userId={userId}&ids={ids}";
         return await http.GetFromJsonAsync<List<Booking>>(url, ApiJson.Options, ct) ?? [];
     }
 }

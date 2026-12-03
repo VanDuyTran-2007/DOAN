@@ -44,6 +44,7 @@
 
   <ItemGroup>
     <Resource Include="Assets\CineBook.ico" />
+    <Resource Include="poster\BC3T.jpg" />
     <Resource Include="poster\Call From The Deep.jpg" />
     <Resource Include="poster\City of Shadows - Copy.jpg" />
     <Resource Include="poster\City of Shadows.jpg" />
