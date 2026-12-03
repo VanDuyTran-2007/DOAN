@@ -13,9 +13,7 @@
   </PropertyGroup>
 
   <ItemGroup>
-    <None Remove="poster\arnie - Copy.jpg" />
-    <None Remove="poster\arnie.jpg" />
-    <None Remove="poster\BC3T.jpg" />
+    <Resource Include="Assets\Brands\*.png" />
     <None Remove="poster\Call From The Deep.jpg" />
     <None Remove="poster\City of Shadows.jpg" />
     <None Remove="poster\conan-ultra.jpg" />
