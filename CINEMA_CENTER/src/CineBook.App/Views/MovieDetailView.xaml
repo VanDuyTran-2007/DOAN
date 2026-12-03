@@ -39,9 +39,7 @@
                         <TextBlock Text="{Binding Movie.Title}" Style="{StaticResource TextH1}" TextWrapping="Wrap" />
                         <TextBlock Text="{Binding Movie.OriginalTitle}" Style="{StaticResource TextSecondaryBody}" Margin="0,2,0,10" TextWrapping="Wrap" />
                         <StackPanel Orientation="Horizontal" Margin="0,0,0,8">
-                            <Border Padding="9,3" CornerRadius="999" Background="{Binding Movie.AgeRating, Converter={StaticResource AgeBrush}}" Margin="0,0,8,0">
-                                <TextBlock Text="{Binding Movie.AgeRating}" FontSize="12" FontWeight="Bold" />
-                            </Border>
+                            <ctl:AgeBadge Code="{Binding Movie.AgeRating}" Margin="0,0,8,0" VerticalAlignment="Center" />
                             <Border Padding="9,3" CornerRadius="999" Background="{StaticResource AccentGold}" Visibility="{Binding Movie.IsHot, Converter={StaticResource BoolToVis}}">
                                 <TextBlock Text="HOT" FontSize="12" FontWeight="ExtraBold" Foreground="{StaticResource NavyDarkest}" />
                             </Border>

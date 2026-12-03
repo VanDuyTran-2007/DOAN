@@ -25,10 +25,7 @@
                 <ctl:PosterView DecodeWidth="224" />
 
                 <!-- Nhãn tuổi (góc trên trái) -->
-                <Border HorizontalAlignment="Left" VerticalAlignment="Top" Margin="8" Padding="7,2" CornerRadius="999"
-                        Background="{Binding AgeRating, Converter={StaticResource AgeBrush}}">
-                    <TextBlock Text="{Binding AgeRating}" FontSize="11" FontWeight="Bold" />
-                </Border>
+                <ctl:AgeBadge Code="{Binding AgeRating}" HorizontalAlignment="Left" VerticalAlignment="Top" Margin="8" />
 
                 <!-- Badge HOT -->
                 <Border HorizontalAlignment="Right" VerticalAlignment="Top" Margin="8" Padding="8,2" CornerRadius="999"
@@ -37,19 +34,14 @@
                 </Border>
 
                 <!-- Rating (góc dưới trái) -->
-                <Border HorizontalAlignment="Left" VerticalAlignment="Bottom" Margin="8" Padding="7,3" CornerRadius="999"
-                        Background="{StaticResource ScrimBrush}" Visibility="{Binding HasRating, Converter={StaticResource BoolToVis}}">
-                    <StackPanel Orientation="Horizontal">
-                        <Path Data="{StaticResource IconStar}" Fill="{StaticResource AccentGold}" Width="12" Height="12" Stretch="Uniform" Margin="0,0,4,0" />
-                        <TextBlock Text="{Binding RatingText}" FontSize="12" FontWeight="SemiBold" />
-                    </StackPanel>
-                </Border>
+                <ctl:RatingBadge Score="{Binding Rating}" HorizontalAlignment="Left" VerticalAlignment="Bottom" Margin="8"
+                                 Visibility="{Binding HasRating, Converter={StaticResource BoolToVis}}" />
 
                 <Border BorderThickness="2" BorderBrush="{StaticResource AccentGold}" CornerRadius="8" IsHitTestVisible="False"
                         Visibility="{Binding IsKeyboardFocused, ElementName=Root, Converter={StaticResource BoolToVis}}" />
             </Grid>
 
-            <TextBlock Text="{Binding Title}" FontWeight="SemiBold" FontSize="14" TextTrimming="CharacterEllipsis" Margin="2,10,2,0" />
+            <TextBlock Text="{Binding Title}" FontWeight="SemiBold" FontSize="15" TextTrimming="CharacterEllipsis" Margin="2,12,2,0" />
             <TextBlock Text="{Binding GenresText}" Style="{StaticResource TextCaption}" TextTrimming="CharacterEllipsis" Margin="2,2,2,0" />
             <!-- Phim sắp chiếu: hiện ngày khởi chiếu -->
             <TextBlock x:Name="ReleaseText" Style="{StaticResource TextCaption}" Foreground="{StaticResource AccentGold}" Margin="2,2,2,0" Visibility="Collapsed" />

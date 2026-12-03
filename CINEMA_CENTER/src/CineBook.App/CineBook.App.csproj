@@ -13,6 +13,7 @@
   </PropertyGroup>
 
   <ItemGroup>
+    <Resource Include="Assets\Brands\*.png" />
     <None Remove="poster\Call From The Deep.jpg" />
     <None Remove="poster\City of Shadows.jpg" />
     <None Remove="poster\Dragon Empire.jpg" />
