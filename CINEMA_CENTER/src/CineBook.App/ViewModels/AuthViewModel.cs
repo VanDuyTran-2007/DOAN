@@ -49,7 +49,6 @@ public partial class AuthViewModel : ViewModelBase
         try { WallMovies = await _movies.GetNowShowingAsync(); }
         catch { /* Không có phim: nền chỉ còn gradient */ }
     }
-
     partial void OnSelectedTabChanged(int value) => ServerError = null;
 
     public override void OnNavigatedFrom() => SocialCommand.Cancel();
