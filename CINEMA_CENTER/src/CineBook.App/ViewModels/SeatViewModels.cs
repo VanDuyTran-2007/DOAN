@@ -54,14 +54,6 @@ public partial class ComboItemViewModel : ObservableObject
     public decimal LineTotal => Combo.Price * Quantity;
 }
 
-public partial class PaymentOption : ObservableObject
-{
-    public required PaymentMethod Method { get; init; }
-    public required string Name { get; init; }
-    public required string Description { get; init; }
-    [ObservableProperty] private bool _isSelected;
-}
-
 public partial class StepItem : ObservableObject
 {
     public required int Number { get; init; }

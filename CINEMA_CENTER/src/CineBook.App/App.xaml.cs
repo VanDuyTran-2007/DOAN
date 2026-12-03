@@ -4,8 +4,11 @@ using CineBook.Services;
 using CineBook.Services.Interfaces;
 using CineBook.Services.Mock;
 using CineBook.ViewModels;
+using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
+using System.Diagnostics.CodeAnalysis;
+using System.Net.Http;
 using System.Windows;
 
 namespace CineBook;
@@ -19,8 +22,18 @@ public partial class App : Application
         base.OnStartup(e);
 
         _host = Host.CreateDefaultBuilder()
+            .UseContentRoot(AppContext.BaseDirectory)
             .ConfigureServices(ConfigureServices)
             .Build();
+        var config = _host.Services.GetRequiredService<IConfiguration>();
+        if (!TryResolveApiAddress(config, out _))
+        {
+            MessageBox.Show("Hãy đặt CineBook__ApiBaseUrl thành địa chỉ HTTPS đầy đủ của API CineBook.", "CineBook",
+                MessageBoxButton.OK, MessageBoxImage.Warning);
+            _host.Dispose();
+            Shutdown();
+            return;
+        }
         await _host.StartAsync();
 
         var dev = DevOptions.Parse(e.Args);
@@ -29,26 +42,38 @@ public partial class App : Application
         var window = _host.Services.GetRequiredService<MainWindow>();
         MainWindow = window;
         window.Show();
+        using var sessionTimeout = new CancellationTokenSource(TimeSpan.FromSeconds(4));
+        await _host.Services.GetRequiredService<ApiAccountService>().RestoreDesktopSessionAsync(sessionTimeout.Token);
         _host.Services.GetRequiredService<MainViewModel>().Start(dev.Page);
         dev.ScheduleScreenshot(window);
     }
 
-    private static void ConfigureServices(IServiceCollection services)
+    private static void ConfigureServices(HostBuilderContext context, IServiceCollection services)
     {
-        // TODO-BACKEND: MockMovieService → ApiMovieService (HttpClient + JSON)
-        services.AddSingleton<IMovieService, MockMovieService>();
-        // TODO-BACKEND: MockCinemaService → ApiCinemaService
-        services.AddSingleton<ICinemaService, MockCinemaService>();
-        // TODO-BACKEND: MockShowtimeService → ApiShowtimeService
-        services.AddSingleton<IShowtimeService, MockShowtimeService>();
-        // TODO-BACKEND: MockSeatService → ApiSeatService (+ SignalR cho trạng thái ghế realtime)
-        services.AddSingleton<ISeatService, MockSeatService>();
-        // TODO-BACKEND: MockAuthService → ApiAuthService (JWT + refresh token, lưu bằng DPAPI)
-        services.AddSingleton<IAuthService, MockAuthService>();
-        // TODO-BACKEND: MockBookingService → ApiBookingService
-        services.AddSingleton<IBookingService, MockBookingService>();
-        // TODO-BACKEND: MockLocationService → WindowsLocationService (hoặc giữ mock nếu chỉ cần chọn thành phố)
-        services.AddSingleton<ILocationService, MockLocationService>();
+        services.AddSingleton<HttpClient>(_ =>
+        {
+            if (!TryResolveApiAddress(context.Configuration, out var address))
+                throw new InvalidOperationException("CineBook API URL is missing.");
+            return new SessionHttpClient(new HttpClientHandler { AllowAutoRedirect = false }, address)
+            {
+                BaseAddress = address,
+                Timeout = context.Configuration.GetValue<bool>("CineBook:UseSharedApi") ? TimeSpan.FromSeconds(90) : TimeSpan.FromSeconds(15)
+            };
+        });
+        services.AddSingleton<ApiTransport>();
+        services.AddSingleton<SeatLiveUpdates>();
+        services.AddSingleton<ApiCatalogService>();
+        services.AddSingleton<IMovieService>(provider => provider.GetRequiredService<ApiCatalogService>());
+        services.AddSingleton<ICinemaService>(provider => provider.GetRequiredService<ApiCatalogService>());
+        services.AddSingleton<IShowtimeService>(provider => provider.GetRequiredService<ApiCatalogService>());
+        services.AddSingleton<ApiReservationService>();
+        services.AddSingleton<ISeatService>(provider => provider.GetRequiredService<ApiReservationService>());
+        services.AddSingleton<IBookingService>(provider => provider.GetRequiredService<ApiReservationService>());
+        services.AddSingleton<ApiAccountService>();
+        services.AddSingleton<IAuthService>(provider => provider.GetRequiredService<ApiAccountService>());
+        services.AddSingleton<IAccountService>(provider => provider.GetRequiredService<ApiAccountService>());
+        services.AddSingleton<ISocialAuthService>(provider => provider.GetRequiredService<ApiAccountService>());
+        services.AddSingleton<ILocationService, WindowsLocationService>();
 
         // ---- Hạ tầng frontend (backend không cần đụng) ----
         services.AddSingleton<AppState>();
@@ -65,6 +90,24 @@ public partial class App : Application
         services.AddTransient<MovieDetailViewModel>();
         services.AddTransient<AuthViewModel>();
         services.AddTransient<MyTicketsViewModel>();
+        services.AddTransient<AccountViewModel>();
         services.AddTransient<BookingViewModel>();
+    }
+
+    private static bool TryResolveApiAddress(IConfiguration config, [NotNullWhen(true)] out Uri? address)
+    {
+        string? configured = config["CineBook:ApiBaseUrl"];
+        if (string.IsNullOrWhiteSpace(configured))
+            configured = config.GetValue<bool>("CineBook:UseSharedApi")
+                ? config["CineBook:SharedApiBaseUrl"]
+                : "https://localhost:7085/";
+        if (Uri.TryCreate(configured?.Trim(), UriKind.Absolute, out var uri) && uri.Scheme == Uri.UriSchemeHttps
+            && string.IsNullOrEmpty(uri.UserInfo) && string.IsNullOrEmpty(uri.Query) && string.IsNullOrEmpty(uri.Fragment))
+        {
+            address = new Uri(uri.AbsoluteUri.TrimEnd('/') + "/");
+            return true;
+        }
+        address = null;
+        return false;
     }
 }

@@ -31,16 +31,27 @@
                 </ItemsControl>
             </ctl:StatefulContent.Skeleton>
 
-            <ScrollViewer Loaded="OnScrollerLoaded" HorizontalScrollBarVisibility="Hidden" VerticalScrollBarVisibility="Disabled" Padding="32,0">
-                <ItemsControl ItemsSource="{Binding Section.Items, RelativeSource={RelativeSource AncestorType=ctl:MovieShelf}}">
-                    <ItemsControl.ItemsPanel><ItemsPanelTemplate><StackPanel Orientation="Horizontal" /></ItemsPanelTemplate></ItemsControl.ItemsPanel>
+                <ItemsControl ItemsSource="{Binding Section.Items, RelativeSource={RelativeSource AncestorType=ctl:MovieShelf}}"
+                              VirtualizingPanel.IsVirtualizing="True" VirtualizingPanel.VirtualizationMode="Recycling"
+                              VirtualizingPanel.ScrollUnit="Pixel" VirtualizingPanel.CacheLengthUnit="Item"
+                              VirtualizingPanel.CacheLength="1">
+                    <ItemsControl.Template>
+                        <ControlTemplate TargetType="ItemsControl">
+                            <ScrollViewer Loaded="OnScrollerLoaded" CanContentScroll="True"
+                                          HorizontalScrollBarVisibility="Hidden" VerticalScrollBarVisibility="Disabled" Padding="32,0">
+                                <ItemsPresenter />
+                            </ScrollViewer>
+                        </ControlTemplate>
+                    </ItemsControl.Template>
+                    <ItemsControl.ItemsPanel>
+                        <ItemsPanelTemplate><VirtualizingStackPanel Orientation="Horizontal" /></ItemsPanelTemplate>
+                    </ItemsControl.ItemsPanel>
                     <ItemsControl.ItemTemplate>
                         <DataTemplate>
                             <ctl:MoviePosterCard OpenCommand="{Binding OpenCommand, RelativeSource={RelativeSource AncestorType=ctl:MovieShelf}}" RemindCommand="{Binding RemindCommand, RelativeSource={RelativeSource AncestorType=ctl:MovieShelf}}" />
                         </DataTemplate>
                     </ItemsControl.ItemTemplate>
                 </ItemsControl>
-            </ScrollViewer>
         </ctl:StatefulContent>
     </StackPanel>
 </UserControl>

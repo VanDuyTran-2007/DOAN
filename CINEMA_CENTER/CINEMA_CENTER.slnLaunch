@@ -1,0 +1,27 @@
+[
+  {
+    "Name": "CineBook - HTTPS Local",
+    "Projects": [
+      {
+        "Path": "src\\CineBook.App\\CineBook.App.csproj",
+        "Action": "Start",
+        "DebugTarget": "Local"
+      },
+      {
+        "Path": "src\\CineBook.Api\\CineBook.Api.csproj",
+        "Action": "Start",
+        "DebugTarget": "https"
+      }
+    ]
+  },
+  {
+    "Name": "CineBook - API Chung",
+    "Projects": [
+      {
+        "Path": "src\\CineBook.App\\CineBook.App.csproj",
+        "Action": "Start",
+        "DebugTarget": "Shared"
+      }
+    ]
+  }
+]

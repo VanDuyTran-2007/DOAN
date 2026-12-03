@@ -19,7 +19,10 @@ public record MovieDetailArgs(string MovieId)
 public record CinemasArgs(string? CinemaId = null);
 /// <param name="Step">Chỉ dùng cho dev/QA: mở thẳng bước 2/3/4.</param>
 /// <param name="DevSeats">Chỉ dùng cho dev/QA: tự chọn sẵn các ghế, ví dụ "F5,F6".</param>
-public record BookingArgs(string ShowtimeId, int Step = 1, string? DevSeats = null);
+public record BookingArgs(string ShowtimeId, int Step = 1, string? DevSeats = null)
+{
+    public IReadOnlyList<string>? SelectedSeatIds { get; init; }
+}
 
 /// <summary>
 /// Điều hướng giữa các ViewModel. MainWindow bind ContentControl vào <see cref="Current"/>,
@@ -30,7 +33,8 @@ public interface INavigationService
     ViewModelBase? Current { get; }
     bool CanGoBack { get; }
     event EventHandler? Navigated;
-    void NavigateTo<TViewModel>(object? parameter = null) where TViewModel : ViewModelBase;
+    void NavigateTo<TViewModel>(object? parameter = null, object? backParameter = null) where TViewModel : ViewModelBase;
+    void ReplaceWith<TViewModel>(object? parameter = null) where TViewModel : ViewModelBase;
     void GoBack();
 }
 
@@ -52,8 +56,11 @@ public class NavigationService : ObservableObject, INavigationService
     public bool CanGoBack => _history.Count > 0;
     public event EventHandler? Navigated;
 
-    public void NavigateTo<TViewModel>(object? parameter = null) where TViewModel : ViewModelBase
-        => Go(typeof(TViewModel), parameter, pushHistory: true);
+    public void NavigateTo<TViewModel>(object? parameter = null, object? backParameter = null) where TViewModel : ViewModelBase
+        => Go(typeof(TViewModel), parameter, pushHistory: true, backParameter);
+
+    public void ReplaceWith<TViewModel>(object? parameter = null) where TViewModel : ViewModelBase
+        => Go(typeof(TViewModel), parameter, pushHistory: false);
 
     public void GoBack()
     {
@@ -62,9 +69,9 @@ public class NavigationService : ObservableObject, INavigationService
         Go(prev.Type, prev.Param, pushHistory: false);
     }
 
-    private void Go(Type type, object? parameter, bool pushHistory)
+    private void Go(Type type, object? parameter, bool pushHistory, object? backParameter = null)
     {
-        if (pushHistory && _currentEntry is { } cur) _history.Push(cur);
+        if (pushHistory && _currentEntry is { } cur) _history.Push((cur.Type, backParameter ?? cur.Param));
         _current?.OnNavigatedFrom();
 
         // ViewModel đăng ký Transient → mỗi lần điều hướng là một instance mới.

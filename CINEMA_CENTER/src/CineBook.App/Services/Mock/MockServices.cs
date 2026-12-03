@@ -63,7 +63,7 @@ public class MockCinemaService : ICinemaService
     public async Task<IReadOnlyList<Cinema>> GetNearbyAsync(double lat, double lng, double radiusKm, CancellationToken ct = default)
     {
         await Net.Delay(ct, 800);
-        foreach (var c in MockData.Cinemas) c.DistanceKm = Haversine(lat, lng, c.Latitude, c.Longitude);
+        foreach (var c in MockData.Cinemas) c.DistanceKm = CinemaDistance.Kilometers(lat, lng, c.Latitude, c.Longitude);
         return MockData.Cinemas.Where(c => c.DistanceKm <= radiusKm).OrderBy(c => c.DistanceKm).ToList();
     }
 
@@ -73,14 +73,6 @@ public class MockCinemaService : ICinemaService
         return MockData.Movies.Where(m => m.Status == MovieStatus.NowShowing && MockData.IsScreening(m.Id, cinemaId)).ToList();
     }
 
-    private static double Haversine(double lat1, double lon1, double lat2, double lon2)
-    {
-        const double R = 6371;
-        double dLat = (lat2 - lat1) * Math.PI / 180, dLon = (lon2 - lon1) * Math.PI / 180;
-        double a = Math.Sin(dLat / 2) * Math.Sin(dLat / 2)
-                 + Math.Cos(lat1 * Math.PI / 180) * Math.Cos(lat2 * Math.PI / 180) * Math.Sin(dLon / 2) * Math.Sin(dLon / 2);
-        return R * 2 * Math.Atan2(Math.Sqrt(a), Math.Sqrt(1 - a));
-    }
 }
 
 public class MockShowtimeService : IShowtimeService
@@ -264,11 +256,13 @@ public class MockBookingService : IBookingService
     private readonly Dictionary<string, (Booking Booking, string ShowtimeId, IReadOnlyList<string> SeatIds)> _pending = [];
     private readonly IShowtimeService _showtimes;
     private readonly ISeatService _seats;
+    private readonly IAuthService _auth;
 
-    public MockBookingService(IShowtimeService showtimes, ISeatService seats)
+    public MockBookingService(IShowtimeService showtimes, ISeatService seats, IAuthService auth)
     {
         _showtimes = showtimes;
         _seats = seats;
+        _auth = auth;
     }
 
     public async Task<IReadOnlyList<Combo>> GetCombosAsync(CancellationToken ct = default)
@@ -280,8 +274,9 @@ public class MockBookingService : IBookingService
         var st = await _showtimes.GetByIdAsync(r.ShowtimeId, ct) ?? throw new InvalidOperationException("Suất chiếu không tồn tại");
         var movie = MockData.Movies.First(m => m.Id == st.MovieId);
         var cinema = MockData.Cinemas.First(c => c.Id == st.CinemaId);
-        decimal total = r.SeatIds.Sum(id => MockSeatService.PriceFor(st, id[(id.LastIndexOf('-') + 1)..]))
+        decimal subtotal = r.SeatIds.Sum(id => MockSeatService.PriceFor(st, id[(id.LastIndexOf('-') + 1)..]))
                       + r.Combos.Sum(kv => MockData.Combos.First(c => c.Id == kv.Key).Price * kv.Value);
+        var tier = _auth.CurrentUser?.MemberTier ?? MemberTier.Standard;
         var booking = new Booking
         {
             Id = Guid.NewGuid().ToString("N"),
@@ -291,12 +286,19 @@ public class MockBookingService : IBookingService
             AuditoriumName = st.AuditoriumName,
             StartTime = st.StartTime,
             SeatLabels = r.SeatIds.Select(s => s[(s.LastIndexOf('-') + 1)..]).ToList(),
-            TotalAmount = total,
+            TotalAmount = subtotal - MemberPricing.DiscountAmount(subtotal, tier),
             Status = BookingStatus.Pending
         };
         _pending[booking.Id] = (booking, r.ShowtimeId, r.SeatIds);
         return booking;
     }
+
+    public Task<Booking> GetBookingAsync(string bookingId, CancellationToken ct = default) =>
+        Task.FromResult(_pending.TryGetValue(bookingId, out var pending) ? pending.Item1 :
+            _mine.FirstOrDefault(booking => booking.Id == bookingId) ?? throw new InvalidOperationException("Không tìm thấy đơn."));
+
+    public Task<DemoCheckoutLink> CreateDemoCheckoutAsync(string bookingId, CancellationToken ct = default) =>
+        Task.FromException<DemoCheckoutLink>(new InvalidOperationException("Cần chạy CineBook.Api để tạo liên kết QR."));
 
     public async Task<PaymentResult> ConfirmPaymentAsync(string bookingId, PaymentMethod method, CancellationToken ct = default)
     {

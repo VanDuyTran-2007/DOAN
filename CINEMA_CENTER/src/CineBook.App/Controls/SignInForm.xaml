@@ -5,41 +5,45 @@
     <!-- DataContext = AuthViewModel -->
     <StackPanel>
         <TextBlock Text="Email hoặc số điện thoại" Style="{StaticResource FieldLabel}" Margin="0,0,0,5" />
-        <TextBox x:Name="IdentityBox" Text="{Binding SignIn.Identity, UpdateSourceTrigger=PropertyChanged}" />
-        <TextBlock Style="{StaticResource FieldError}" Text="{Binding (Validation.Errors)[0].ErrorContent, ElementName=IdentityBox}" />
+        <TextBox x:Name="IdentityBox" Text="{Binding SignIn.Identity, UpdateSourceTrigger=PropertyChanged}"
+                 MaxLength="254" IsEnabled="{Binding IsBusy, Converter={StaticResource InvBool}}"
+                 h:FormField.HasInput="{Binding SignIn.Identity, Converter={StaticResource NotEmpty}}"
+                 h:FormField.CredentialsRejected="{Binding SignIn.CredentialsRejected}">
+            <TextBox.RenderTransform><TranslateTransform x:Name="IdentityOffset" /></TextBox.RenderTransform>
+        </TextBox>
+        <TextBox Style="{StaticResource CopyableFieldError}" Text="{Binding (Validation.Errors)[0].ErrorContent, ElementName=IdentityBox, Mode=OneWay}" />
 
         <TextBlock Text="Mật khẩu" Style="{StaticResource FieldLabel}" />
-        <Grid>
+        <Grid IsEnabled="{Binding IsBusy, Converter={StaticResource InvBool}}">
+            <Grid.RenderTransform><TranslateTransform x:Name="PasswordOffset" /></Grid.RenderTransform>
             <!-- PasswordBox (ẩn ký tự) và TextBox (hiện ký tự) dùng chung 1 giá trị; nút con mắt chuyển qua lại -->
             <PasswordBox x:Name="PwdBox" h:PasswordHelper.Attach="True" Padding="12,9,40,9"
+                         MaxLength="256" h:FormField.HasInput="{Binding SignIn.Password, Converter={StaticResource NotEmpty}}"
+                         h:FormField.CredentialsRejected="{Binding SignIn.CredentialsRejected}"
                          h:PasswordHelper.Password="{Binding SignIn.Password, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"
                          Visibility="{Binding SignIn.ShowPassword, Converter={StaticResource InvBoolToVis}}" />
             <TextBox Text="{Binding SignIn.Password, UpdateSourceTrigger=PropertyChanged}" Padding="12,9,40,9"
+                     MaxLength="256" h:FormField.HasInput="{Binding SignIn.Password, Converter={StaticResource NotEmpty}}"
+                     h:FormField.CredentialsRejected="{Binding SignIn.CredentialsRejected}"
                      Visibility="{Binding SignIn.ShowPassword, Converter={StaticResource BoolToVis}}" />
             <ToggleButton Style="{StaticResource EyeToggle}" HorizontalAlignment="Right" IsChecked="{Binding SignIn.ShowPassword}" />
         </Grid>
-        <TextBlock Style="{StaticResource FieldError}" Text="{Binding (Validation.Errors)[0].ErrorContent, ElementName=PwdBox}" />
+        <TextBox Style="{StaticResource CopyableFieldError}" Text="{Binding (Validation.Errors)[0].ErrorContent, ElementName=PwdBox, Mode=OneWay}" />
 
         <Grid Margin="0,12,0,0">
             <CheckBox Content="Ghi nhớ tôi" IsChecked="{Binding SignIn.RememberMe}" />
             <Button Content="Quên mật khẩu?" Style="{StaticResource LinkButton}" HorizontalAlignment="Right" Command="{Binding ForgotPasswordCommand}" />
         </Grid>
 
-        <TextBlock Text="{Binding ServerError}" Style="{StaticResource FieldError}" Margin="0,10,0,0" />
+        <TextBox Text="{Binding ServerError, Mode=OneWay}" Style="{StaticResource CopyableFieldError}" Margin="0,10,0,0" />
 
-        <Button Style="{StaticResource SubmitButton}" Margin="0,14,0,0" Command="{Binding SignInCommand}" IsEnabled="{Binding IsBusy, Converter={StaticResource InvBool}}">
+        <Button Style="{StaticResource SubmitButton}" Margin="0,14,0,0" Command="{Binding SignInCommand}"
+                IsDefault="{Binding SelectedTab, Converter={StaticResource Equals}, ConverterParameter=0}"
+                IsEnabled="{Binding IsBusy, Converter={StaticResource InvBool}}">
             <TextBlock Text="Đăng nhập" Foreground="{StaticResource TextPrimary}" />
         </Button>
 
-        <!-- Phân cách "hoặc" -->
-        <Grid Margin="0,18">
-            <Border Height="1" Background="{StaticResource NavyBorder}" VerticalAlignment="Center" />
-            <TextBlock Text="hoặc" Style="{StaticResource TextCaption}" HorizontalAlignment="Center" Padding="10,0" Background="Transparent" />
-        </Grid>
-        <UniformGrid Columns="2">
-            <Button Content="Google" Style="{StaticResource SecondaryButton}" Margin="0,0,5,0" Command="{Binding SocialCommand}" CommandParameter="Google" />
-            <Button Content="Facebook" Style="{StaticResource SecondaryButton}" Margin="5,0,0,0" Command="{Binding SocialCommand}" CommandParameter="Facebook" />
-        </UniformGrid>
+        <ContentControl Template="{StaticResource SocialAuthOptions}" Focusable="False" />
 
         <StackPanel Orientation="Horizontal" HorizontalAlignment="Center" Margin="0,16,0,0">
             <TextBlock Text="Chưa có tài khoản?" Style="{StaticResource TextCaption}" VerticalAlignment="Center" />

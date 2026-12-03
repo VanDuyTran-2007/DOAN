@@ -1,4 +1,7 @@
 using System.Collections.ObjectModel;
+using System.Diagnostics;
+using System.IO;
+using System.Windows.Media.Imaging;
 using System.Windows.Threading;
 using CineBook.Models;
 using CineBook.Navigation;
@@ -6,6 +9,7 @@ using CineBook.Services;
 using CineBook.Services.Interfaces;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
+using QRCoder;
 
 namespace CineBook.ViewModels;
 
@@ -25,29 +29,36 @@ public partial class BookingViewModel : ViewModelBase
     private readonly IAuthService _auth;
     private readonly INavigationService _nav;
     private readonly IToastService _toast;
+    private readonly SeatLiveUpdates _liveUpdates;
+    private CancellationTokenSource? _seatSubscription;
     private readonly DispatcherTimer _timer = new() { Interval = TimeSpan.FromSeconds(1) };
+    private readonly DispatcherTimer _seatRefresh = new() { Interval = TimeSpan.FromSeconds(10) };
+    private readonly DispatcherTimer _paymentRefresh = new() { Interval = TimeSpan.FromSeconds(3) };
+    private readonly CancellationTokenSource _page = new();
+    private bool _refreshingSeats;
     private SeatHold? _hold;
+    private bool _isActive;
     private SeatMap? _map;
+    private Booking? _pendingBooking;
+    private string? _checkoutUrl;
+    private bool _checkingPayment;
 
     public BookingViewModel(IShowtimeService showtimes, ISeatService seats, IBookingService bookings, IMovieService movies,
-                            ICinemaService cinemas, IAuthService auth, INavigationService nav, IToastService toast)
+                            ICinemaService cinemas, IAuthService auth, INavigationService nav, IToastService toast,
+                            SeatLiveUpdates liveUpdates)
     {
         _showtimes = showtimes; _seats = seats; _bookings = bookings; _movies = movies; _cinemas = cinemas;
         _auth = auth; _nav = nav; _toast = toast;
+        _liveUpdates = liveUpdates;
         _timer.Tick += (_, _) => OnTick();
+        _seatRefresh.Tick += async (_, _) => await RefreshSeatStatusesAsync();
+        _paymentRefresh.Tick += async (_, _) => await RefreshPaymentAsync();
         PropertyChanged += (_, e) => { if (e.PropertyName == nameof(IsBusy)) RefreshState(); }; // IsBusy nằm ở lớp cha
 
         string[] titles = ["Chọn suất", "Chọn ghế", "Bắp nước", "Thanh toán", "Hoàn tất"];
         for (int i = 0; i < titles.Length; i++) Steps.Add(new StepItem { Number = i + 1, Title = titles[i] });
         UpdateSteps();
 
-        PaymentOptions =
-        [
-            new() { Method = PaymentMethod.Momo, Name = "Ví MoMo", Description = "Quét mã QR bằng ứng dụng MoMo", IsSelected = true },
-            new() { Method = PaymentMethod.ZaloPay, Name = "ZaloPay", Description = "Thanh toán qua ví ZaloPay" },
-            new() { Method = PaymentMethod.VnPay, Name = "VNPay", Description = "Thanh toán bằng VNPay-QR hoặc ngân hàng nội địa" },
-            new() { Method = PaymentMethod.Card, Name = "Thẻ quốc tế", Description = "Visa / MasterCard / JCB" },
-        ];
     }
 
     // ---------- Dữ liệu chung ----------
@@ -56,7 +67,6 @@ public partial class BookingViewModel : ViewModelBase
     public ObservableCollection<SeatRowViewModel> Rows { get; } = [];
     public ObservableCollection<SeatItemViewModel> SelectedSeats { get; } = [];
     public ObservableCollection<ComboItemViewModel> Combos { get; } = [];
-    public IReadOnlyList<PaymentOption> PaymentOptions { get; }
 
     [ObservableProperty] private int _currentStep = 1;
     [ObservableProperty] private Showtime? _showtime;
@@ -69,65 +79,110 @@ public partial class BookingViewModel : ViewModelBase
     [ObservableProperty] private bool _isExpiredDialogOpen;
     [ObservableProperty] private Booking? _completedBooking;
     [ObservableProperty] private string? _paymentError;
+    [ObservableProperty] private BitmapSource? _paymentQr;
+    [ObservableProperty] private string? _paymentCode;
+    [ObservableProperty] private decimal _paymentTotal;
     [ObservableProperty] private bool _isSeatMapLoading;
+    [ObservableProperty] private string? _seatRefreshMessage;
 
     public string UserName => _auth.CurrentUser?.FullName ?? "Khách";
     public decimal SeatsTotal => SelectedSeats.Sum(s => s.Price);
     public decimal CombosTotal => Combos.Sum(c => c.LineTotal);
-    public decimal GrandTotal => SeatsTotal + CombosTotal;
+    private MemberTier PurchaseTier => _auth.CurrentUser?.MemberTier ?? MemberTier.Standard;
+    public decimal Subtotal => SeatsTotal + CombosTotal;
+    public decimal MemberDiscount => MemberPricing.DiscountAmount(Subtotal, PurchaseTier);
+    public bool HasMemberDiscount => MemberDiscount > 0;
+    public string MemberDiscountLabel => $"Ưu đãi {MemberPricing.DisplayName(PurchaseTier)} ({MemberPricing.DiscountPercent(PurchaseTier)}%)";
+    public decimal GrandTotal => _pendingBooking?.TotalAmount ?? Subtotal - MemberDiscount;
     public string SelectedSeatsText => string.Join(", ", SelectedSeats.Select(s => s.Label));
     public bool HasSelectedSeats => SelectedSeats.Count > 0;
     public bool HasSelectedCombos => Combos.Any(c => c.Quantity > 0);
     public IEnumerable<ComboItemViewModel> ChosenCombos => Combos.Where(c => c.Quantity > 0);
-    public bool CanGoBack => CurrentStep is > 1 and < 5 && !IsBusy;
+    public bool CanGoBack => CurrentStep is > 1 and < 5 && !IsBusy && _pendingBooking is null;
     public bool CanGoNext => CurrentStep switch
     {
         1 => Showtime is not null,
         2 => SelectedSeats.Count > 0 && SeatWarning is null,
-        3 or 4 => true,
+        3 => _hold is not null && _auth.CurrentUser is not null,
+        4 => _hold is not null && _hold.ExpiresAt > DateTimeOffset.UtcNow && _auth.CurrentUser is not null && !HasPaymentQr,
         _ => false
     } && !IsBusy;
-    public string NextText => CurrentStep switch { 2 => "Giữ ghế & tiếp tục", 4 => "Thanh toán", _ => "Tiếp tục" };
+    public string NextText => CurrentStep switch
+    {
+        2 => "Giữ ghế & tiếp tục",
+        4 when IsBusy => "Đang tạo mã QR…",
+        4 => HasPaymentQr ? "Đang chờ thanh toán" : "Thử tạo mã QR lại",
+        _ => "Tiếp tục"
+    };
     public bool IsPayStep => CurrentStep == 4;
+    public bool HasPaymentQr => PaymentQr is not null;
+
+    partial void OnPaymentQrChanged(BitmapSource? value)
+    {
+        OnPropertyChanged(nameof(HasPaymentQr));
+        RefreshState();
+    }
 
     // ---------- Khởi tạo ----------
     public override async Task OnNavigatedToAsync(object? parameter)
     {
+        _isActive = true;
+        _auth.AuthStateChanged += OnAuthStateChanged;
         var args = parameter as BookingArgs;
         IsBusy = true;
         try { await LoadShowtimeAsync(args?.ShowtimeId ?? ""); }
         catch (Exception ex) { LoadError = ex.Message; }
         finally { IsBusy = false; RefreshState(); }
 
-        // Dev/QA: nhảy thẳng tới bước chỉ định (không dùng ở luồng thật).
-        if (args is { Step: >= 2 } && LoadError is null)
+        if (args?.SelectedSeatIds is { } selectedIds && LoadError is null)
+        {
+            await OpenSeatsWithSelectionAsync(selectedIds);
+        }
+        // Dev/QA: nhảy thẳng tới bước chỉ định.
+        else if (args is { Step: >= 2 } && LoadError is null)
         {
             await GoToSeatsAsync();
             foreach (var label in (args.DevSeats ?? "").Split(',', StringSplitOptions.RemoveEmptyEntries))
                 if (Rows.SelectMany(r => r.Seats).FirstOrDefault(s => s.Label == label) is { } seat) ToggleSeat(seat);
             if (args.Step >= 3 && HasSelectedSeats) { await HoldAndContinueAsync(); }
-            if (args.Step >= 4 && CurrentStep == 3) CurrentStep = 4;
-            if (args.Step >= 5 && CurrentStep == 4) await PayAsync();
+            if (args.Step >= 4 && CurrentStep == 3) await OpenPaymentStepAsync();
             RefreshState();
         }
     }
 
     public override void OnNavigatedFrom()
     {
+        _isActive = false;
+        _page.Cancel();
+        _seatSubscription?.Cancel();
+        _seatRefresh.Stop();
+        _auth.AuthStateChanged -= OnAuthStateChanged;
         _timer.Stop();
         ReleaseHold();
+    }
+
+    private void OnAuthStateChanged(object? sender, EventArgs e)
+    {
+        if (_auth.CurrentUser is null && _hold is not null)
+        {
+            ClearHold();
+            ResetSeats();
+            CurrentStep = 1;
+            _toast.Show("Phiên đã kết thúc. Hãy đăng nhập lại để tiếp tục đặt vé.", ToastKind.Info);
+        }
+        RefreshState();
     }
 
     private async Task LoadShowtimeAsync(string showtimeId)
     {
         // TODO-BACKEND: GET /api/showtimes/{id} → Showtime; lỗi 404 nếu suất đã qua hoặc không tồn tại.
-        var st = await _showtimes.GetByIdAsync(showtimeId) ?? throw new InvalidOperationException("Suất chiếu không tồn tại hoặc đã kết thúc");
+        var st = await _showtimes.GetByIdAsync(showtimeId, _page.Token) ?? throw new InvalidOperationException("Suất chiếu không tồn tại hoặc đã kết thúc");
         Showtime = st;
-        Movie = await _movies.GetByIdAsync(st.MovieId);
-        Cinema = (await _cinemas.GetCinemasAsync(new CinemaFilter())).FirstOrDefault(c => c.Id == st.CinemaId);
+        Movie = await _movies.GetByIdAsync(st.MovieId, _page.Token);
+        Cinema = (await _cinemas.GetCinemasAsync(new CinemaFilter(), _page.Token)).FirstOrDefault(c => c.Id == st.CinemaId);
 
         // Các suất khác cùng phim, cùng rạp, cùng ngày để người dùng đổi suất ở bước ①.
-        var others = await _showtimes.GetShowtimesAsync(st.MovieId, st.CinemaId, st.StartTime.Date);
+        var others = await _showtimes.GetShowtimesAsync(st.MovieId, st.CinemaId, st.StartTime.Date, _page.Token);
         OtherShowtimes.Clear();
         foreach (var g in ShowtimeGroup.Build(others)) OtherShowtimes.Add(g);
         // Suất đang chọn có thể đã qua giờ nên không có trong danh sách → thêm vào để vẫn hiển thị.
@@ -145,7 +200,7 @@ public partial class BookingViewModel : ViewModelBase
         {
             case 1: await GoToSeatsAsync(); break;
             case 2: await HoldAndContinueAsync(); break;
-            case 3: CurrentStep = 4; PaymentError = null; break;
+            case 3: await OpenPaymentStepAsync(); break;
             case 4: await PayAsync(); break;
         }
         RefreshState();
@@ -163,12 +218,47 @@ public partial class BookingViewModel : ViewModelBase
     {
         UpdateSteps();
         foreach (var p in new[] { nameof(CanGoBack), nameof(CanGoNext), nameof(NextText), nameof(IsPayStep), nameof(SeatsTotal), nameof(CombosTotal),
-                                  nameof(GrandTotal), nameof(SelectedSeatsText), nameof(HasSelectedSeats), nameof(HasSelectedCombos), nameof(ChosenCombos) })
+                                  nameof(Subtotal), nameof(MemberDiscount), nameof(HasMemberDiscount), nameof(MemberDiscountLabel),
+                                  nameof(GrandTotal), nameof(UserName), nameof(SelectedSeatsText), nameof(HasSelectedSeats), nameof(HasSelectedCombos), nameof(ChosenCombos) })
             OnPropertyChanged(p);
         NextCommand.NotifyCanExecuteChanged();
     }
 
-    partial void OnCurrentStepChanged(int value) => RefreshState();
+    partial void OnCurrentStepChanged(int value)
+    {
+        _seatSubscription?.Cancel();
+        if (_isActive && value == 2)
+        {
+            _seatRefresh.Start();
+            if (Showtime is { } showtime) _ = WatchSeatsAsync(showtime.Id);
+        }
+        else _seatRefresh.Stop();
+        RefreshState();
+    }
+
+    private async Task WatchSeatsAsync(string showtimeId)
+    {
+        using var subscription = CancellationTokenSource.CreateLinkedTokenSource(_page.Token);
+        _seatSubscription = subscription;
+        try
+        {
+            await _liveUpdates.WatchAsync(showtimeId, async () =>
+            {
+                if (!subscription.IsCancellationRequested)
+                    await (await _seatRefresh.Dispatcher.InvokeAsync(RefreshSeatStatusesAsync));
+            }, subscription.Token);
+        }
+        catch (Exception) when (subscription.IsCancellationRequested) { }
+        catch (Exception ex)
+        {
+            // The timer in the seat picker continues to refresh if the hub is unavailable.
+            System.Diagnostics.Trace.TraceWarning("Seat hub unavailable: {0}", ex.GetType().Name);
+        }
+        finally
+        {
+            if (ReferenceEquals(_seatSubscription, subscription)) _seatSubscription = null;
+        }
+    }
 
     private void UpdateSteps()
     {
@@ -191,6 +281,7 @@ public partial class BookingViewModel : ViewModelBase
     {
         _map = null;
         Rows.Clear(); SelectedSeats.Clear(); SeatWarning = null;
+        SeatRefreshMessage = null;
     }
 
     private async Task GoToSeatsAsync()
@@ -203,20 +294,88 @@ public partial class BookingViewModel : ViewModelBase
             {
                 // TODO-BACKEND: GET /api/showtimes/{id}/seats → SeatMap (trạng thái Available/Booked/Holding/Unavailable)
                 // NOTE-DB: trạng thái ghế = join Seats với BookingSeats + SeatHolds còn hạn của suất chiếu.
-                _map = await _seats.GetSeatMapAsync(Showtime.Id);
+                var map = await _seats.GetSeatMapAsync(Showtime.Id, _page.Token);
+                if (!_isActive) return;
+                _map = map;
                 Rows.Clear();
                 foreach (var r in _map.Rows)
                     Rows.Add(new SeatRowViewModel { Label = r.Label, Seats = r.Seats.Select(s => new SeatItemViewModel(s)).ToList(), Width = _map.TotalColumns * SeatItemViewModel.Cell });
             }
         }
+        catch (OperationCanceledException) when (_page.IsCancellationRequested) { }
         catch (Exception ex) { _toast.Show("Không tải được sơ đồ ghế: " + ex.Message, ToastKind.Error); CurrentStep = 1; }
         finally { IsBusy = false; IsSeatMapLoading = false; }
+    }
+
+    private async Task OpenSeatsWithSelectionAsync(IReadOnlyList<string> selectedIds)
+    {
+        await GoToSeatsAsync();
+        if (!_isActive || CurrentStep != 2) return;
+        var available = Rows.SelectMany(row => row.Seats)
+            .Where(seat => seat.Status == SeatStatus.Available)
+            .ToDictionary(seat => seat.Seat.Id, StringComparer.Ordinal);
+        foreach (var id in selectedIds)
+            if (available.TryGetValue(id, out var seat)) ToggleSeat(seat);
+        if (SelectedSeats.Count < selectedIds.Count)
+            SeatRefreshMessage = "Một số ghế đã chọn không còn trống. CineBook đã giữ lại các lựa chọn còn trống.";
+    }
+
+    private void SignInToResumeSeats(string showtimeId, IReadOnlyList<string> selectedIds)
+    {
+        var resume = new BookingArgs(showtimeId) { SelectedSeatIds = selectedIds };
+        _nav.NavigateTo<AuthViewModel>(resume, backParameter: resume);
+    }
+
+    private async Task RefreshSeatStatusesAsync()
+    {
+        if (!_isActive || CurrentStep != 2 || IsBusy || _hold is not null || _refreshingSeats ||
+            Showtime is not { } showtime || _map is not { } previousMap) return;
+
+        _refreshingSeats = true;
+        try
+        {
+            var latest = await _seats.GetSeatMapAsync(showtime.Id, _page.Token);
+            if (!_isActive || CurrentStep != 2 || IsBusy || _hold is not null || !ReferenceEquals(_map, previousMap))
+                return;
+
+            var statuses = latest.Rows.SelectMany(row => row.Seats).ToDictionary(seat => seat.Id, seat => seat.Status);
+            var lostSelection = false;
+            var statusChanged = false;
+            foreach (var seat in Rows.SelectMany(row => row.Seats))
+            {
+                var status = statuses.GetValueOrDefault(seat.Seat.Id, SeatStatus.Unavailable);
+                if (seat.Status == SeatStatus.Selected)
+                {
+                    if (status == SeatStatus.Available) continue;
+                    lostSelection |= SelectedSeats.Remove(seat);
+                }
+                if (seat.Status != status)
+                {
+                    seat.Status = status;
+                    statusChanged = true;
+                }
+            }
+            SeatRefreshMessage = lostSelection
+                ? "Một số ghế đã chọn vừa được người khác giữ hoặc đặt. Hãy chọn lại."
+                : null;
+            if (statusChanged) SeatWarning = FindLoneSeatWarning();
+            if (statusChanged || lostSelection) RefreshState();
+        }
+        catch (OperationCanceledException) when (_page.IsCancellationRequested) { }
+        catch (Exception ex) when (ex is CineBookApiException or System.Net.Http.HttpRequestException or
+            System.Text.Json.JsonException or OperationCanceledException)
+        {
+            if (_isActive && CurrentStep == 2)
+                SeatRefreshMessage = "Chưa cập nhật được sơ đồ ghế. CineBook sẽ thử lại.";
+        }
+        finally { _refreshingSeats = false; }
     }
 
     [RelayCommand]
     private void ToggleSeat(SeatItemViewModel seat)
     {
-        if (!seat.IsInteractive || IsHolding && CurrentStep != 2) return;
+        if (!seat.IsInteractive || IsBusy || CurrentStep != 2) return;
+        SeatRefreshMessage = null;
 
         if (seat.Status == SeatStatus.Selected)
         {
@@ -261,37 +420,83 @@ public partial class BookingViewModel : ViewModelBase
 
     private async Task HoldAndContinueAsync()
     {
-        if (Showtime is null) return;
+        if (Showtime is not { } showtime) return;
+        var selectedIds = SelectedSeats.Select(s => s.Seat.Id).ToArray();
+        if (_auth.CurrentUser is null)
+        {
+            _toast.Show("Hãy đăng nhập để giữ ghế.", ToastKind.Error);
+            SignInToResumeSeats(showtime.Id, selectedIds);
+            return;
+        }
+
         IsBusy = true;
         try
         {
-            ReleaseHold();
-            // TODO-BACKEND: POST /api/showtimes/{id}/holds body {seatIds[]} → SeatHold {holdId, expiresAt}
-            // WARNING-BACKEND: 2 người cùng chọn 1 ghế → server trả 409; UI sẽ tải lại sơ đồ ghế.
-            _hold = await _seats.HoldSeatsAsync(Showtime.Id, SelectedSeats.Select(s => s.Seat.Id).ToList());
+            if (_hold is { } previous)
+            {
+                await _seats.ReleaseSeatsAsync(previous.HoldId);
+                ClearHold();
+            }
+            var hold = await _seats.HoldSeatsAsync(showtime.Id, selectedIds);
+            if (!_isActive)
+            {
+                await ReleaseInBackgroundAsync(hold.HoldId);
+                return;
+            }
+
+            _hold = hold;
             IsHolding = true;
             _timer.Start();
             OnTick();
             if (Combos.Count == 0) await LoadCombosAsync();
-            CurrentStep = 3;
+            if (_isActive && _hold is not null) CurrentStep = 3;
+        }
+        catch (CineBookApiException ex) when (ex.StatusCode == System.Net.HttpStatusCode.Conflict)
+        {
+            if (!_isActive) return;
+            _toast.Show(ex.Message, ToastKind.Error);
+            ResetSeats();
+            await OpenSeatsWithSelectionAsync(selectedIds);
+        }
+        catch (CineBookApiException ex) when (ex.StatusCode == System.Net.HttpStatusCode.Unauthorized)
+        {
+            if (_isActive) SignInToResumeSeats(showtime.Id, selectedIds);
         }
         catch (Exception ex)
         {
-            _toast.Show("Không giữ được ghế: " + ex.Message, ToastKind.Error);
+            ReleaseHold();
+            if (_isActive) _toast.Show("Không giữ được ghế: " + ex.Message, ToastKind.Error);
         }
         finally { IsBusy = false; }
     }
 
     private void ReleaseHold()
     {
+        var id = _hold?.HoldId;
+        ClearHold();
+        if (id is not null) _ = ReleaseInBackgroundAsync(id);
+    }
+
+    private async Task ReleaseInBackgroundAsync(string id)
+    {
+        try { await _seats.ReleaseSeatsAsync(id); }
+        catch (Exception ex) when (ex is CineBookApiException or System.Net.Http.HttpRequestException or OperationCanceledException)
+        {
+            // The reservation expires on the server even if the client disconnects.
+        }
+    }
+
+    private void ClearHold()
+    {
         _timer.Stop();
+        _paymentRefresh.Stop();
         IsHolding = false;
         CountdownText = "";
-        if (_hold is null) return;
-        var id = _hold.HoldId;
         _hold = null;
-        // TODO-BACKEND: DELETE /api/holds/{holdId} → 204 (nhả ghế khi người dùng rời trang / đổi ý)
-        _ = _seats.ReleaseSeatsAsync(id);
+        _pendingBooking = null;
+        _checkoutUrl = null;
+        PaymentQr = null;
+        PaymentCode = null;
     }
 
     // ---------- Đồng hồ giữ ghế ----------
@@ -301,6 +506,13 @@ public partial class BookingViewModel : ViewModelBase
         var left = _hold.ExpiresAt - DateTimeOffset.UtcNow;
         if (left <= TimeSpan.Zero)
         {
+            if (HasPaymentQr || (CurrentStep == 4 && IsBusy))
+            {
+                CountdownText = "00:00";
+                _timer.Stop();
+                RefreshState();
+                return;
+            }
             // Hết giờ: nhả ghế, hiện dialog, quay về bước ①.
             ReleaseHold();
             IsExpiredDialogOpen = true;
@@ -335,39 +547,122 @@ public partial class BookingViewModel : ViewModelBase
     [RelayCommand] private void DecreaseCombo(ComboItemViewModel c) { if (c.Quantity > 0) c.Quantity--; }
 
     // ---------- ④ Thanh toán ----------
-    [RelayCommand]
-    private void SelectPayment(PaymentOption option)
+    private Task OpenPaymentStepAsync()
     {
-        foreach (var p in PaymentOptions) p.IsSelected = p == option;
+        CurrentStep = 4;
+        return PayAsync();
     }
 
     private async Task PayAsync()
     {
-        if (Showtime is null || _hold is null) return;
-        var method = PaymentOptions.First(p => p.IsSelected).Method;
+        if (Showtime is null || _hold is not { } hold) return;
         IsBusy = true; PaymentError = null;
         try
         {
-            // TODO-BACKEND: POST /api/bookings body {showtimeId, holdId, seatIds[], combos{id:qty}} → Booking (Pending)
-            // WARNING-BACKEND: giá tính lại ở server; dùng Idempotency-Key để chống bấm 2 lần tạo 2 đơn.
-            var booking = await _bookings.CreateBookingAsync(new CreateBookingRequest(
-                Showtime.Id, _hold.HoldId, SelectedSeats.Select(s => s.Seat.Id).ToList(),
-                Combos.Where(c => c.Quantity > 0).ToDictionary(c => c.Combo.Id, c => c.Quantity)));
-
-            // TODO-BACKEND: POST /api/bookings/{id}/pay body {method} → {paymentUrl}. Thực tế mở cổng thanh toán rồi chờ IPN.
-            // WARNING-BACKEND: trạng thái Paid chỉ đặt bởi IPN đã xác thực chữ ký của cổng thanh toán.
-            var result = await _bookings.ConfirmPaymentAsync(booking.Id, method);
-            if (!result.Success) { PaymentError = result.Error ?? "Thanh toán thất bại"; return; }
-
-            CompletedBooking = result.Booking ?? booking;
-            _timer.Stop();
-            _hold = null; IsHolding = false; CountdownText = ""; // ghế đã thành vé, không cần nhả nữa
-            CurrentStep = 5;
-            _toast.Show("Thanh toán thành công!", ToastKind.Success);
+            var booking = _pendingBooking ?? await _bookings.CreateBookingAsync(new CreateBookingRequest(
+                Showtime.Id, hold.HoldId, SelectedSeats.Select(s => s.Seat.Id).ToList(),
+                Combos.Where(c => c.Quantity > 0).ToDictionary(c => c.Combo.Id, c => c.Quantity)), _page.Token);
+            if (!_isActive || _hold != hold) return;
+            _pendingBooking = booking;
+            if (ApplyPaymentStatus(booking)) return;
+            var checkout = await _bookings.CreateDemoCheckoutAsync(booking.Id, _page.Token);
+            if (!_isActive || _pendingBooking?.Id != booking.Id) return;
+            var png = PngByteQRCodeHelper.GetQRCode(checkout.Path, QRCodeGenerator.ECCLevel.M, 6);
+            using var image = new MemoryStream(png);
+            var qr = new BitmapImage();
+            qr.BeginInit();
+            qr.CacheOption = BitmapCacheOption.OnLoad;
+            qr.StreamSource = image;
+            qr.EndInit();
+            qr.Freeze();
+            _checkoutUrl = checkout.Path;
+            PaymentCode = checkout.Code;
+            PaymentTotal = checkout.TotalAmount;
+            PaymentQr = qr;
+            _paymentRefresh.Start();
         }
-        catch (Exception ex) { PaymentError = "Lỗi thanh toán: " + ex.Message; }
-        finally { IsBusy = false; }
+        catch (CineBookApiException ex) when (ex.StatusCode == System.Net.HttpStatusCode.Unauthorized)
+        {
+            if (_isActive) _nav.NavigateTo<AuthViewModel>(AuthTab.SignIn);
+        }
+        catch (CineBookApiException ex) when (ex.StatusCode == System.Net.HttpStatusCode.Conflict)
+        {
+            if (!_isActive) return;
+            if (_pendingBooking is not null)
+            {
+                PaymentError = ex.Message;
+                return;
+            }
+            _toast.Show(ex.Message, ToastKind.Error);
+            ReleaseHold();
+            ResetSeats();
+            await GoToSeatsAsync();
+        }
+        catch (OperationCanceledException) when (_page.IsCancellationRequested) { }
+        catch (Exception ex) { if (_isActive) PaymentError = "Không tạo được mã QR. " + ex.Message; }
+        finally
+        {
+            IsBusy = false;
+            if (!HasPaymentQr) OnTick();
+        }
     }
+
+    private async Task RefreshPaymentAsync()
+    {
+        if (!_isActive || _checkingPayment || IsBusy || _pendingBooking is not { } pending) return;
+        _checkingPayment = true;
+        try
+        {
+            var booking = await _bookings.GetBookingAsync(pending.Id, _page.Token);
+            if (_isActive && _pendingBooking?.Id == pending.Id)
+                ApplyPaymentStatus(booking);
+        }
+        catch (OperationCanceledException) when (_page.IsCancellationRequested) { }
+        catch (CineBookApiException ex) when (ex.StatusCode == System.Net.HttpStatusCode.Unauthorized)
+        {
+            if (_isActive) _nav.NavigateTo<AuthViewModel>(AuthTab.SignIn);
+        }
+        catch (Exception ex) when (ex is System.Net.Http.HttpRequestException or OperationCanceledException or CineBookApiException)
+        {
+            if (_isActive && HasPaymentQr) PaymentError = "Đang kết nối lại để kiểm tra trạng thái đơn.";
+        }
+        finally { _checkingPayment = false; }
+    }
+
+    private bool ApplyPaymentStatus(Booking booking)
+    {
+        if (booking.Status == BookingStatus.Pending)
+        {
+            if (HasPaymentQr) PaymentError = null;
+            return false;
+        }
+        ClearHold();
+        PaymentError = null;
+        if (booking.Status == BookingStatus.Paid)
+        {
+            CompletedBooking = booking;
+            CurrentStep = 5;
+            _toast.Show("Đã xác nhận đơn đặt vé thử nghiệm.", ToastKind.Success);
+        }
+        else
+        {
+            IsExpiredDialogOpen = true;
+        }
+        RefreshState();
+        return true;
+    }
+
+    [RelayCommand]
+    private void OpenDemoCheckout()
+    {
+        if (_checkoutUrl is not { } url) return;
+        try { Process.Start(new ProcessStartInfo(url) { UseShellExecute = true }); }
+        catch (System.ComponentModel.Win32Exception) { PaymentError = "Không mở được trình duyệt. Hãy quét mã QR."; }
+    }
+
+    [RelayCommand]
+    private Task RenewDemoCheckoutAsync() =>
+        !IsBusy && _hold is { } hold && hold.ExpiresAt > DateTimeOffset.UtcNow ? PayAsync() : Task.CompletedTask;
 
     // ---------- ⑤ Hoàn tất ----------
     [RelayCommand] private void GoHome() => _nav.NavigateTo<HomeViewModel>();
