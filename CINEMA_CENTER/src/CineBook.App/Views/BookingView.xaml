@@ -2,6 +2,29 @@
              xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              xmlns:ctl="clr-namespace:CineBook.Controls">
+    <UserControl.Resources>
+        <DataTemplate x:Key="ShowtimeStep">
+            <ScrollViewer VerticalScrollBarVisibility="Auto" Padding="0,0,8,0">
+                <ctl:BookingStepShowtime />
+            </ScrollViewer>
+        </DataTemplate>
+        <DataTemplate x:Key="SeatsStep"><ctl:BookingStepSeats /></DataTemplate>
+        <DataTemplate x:Key="CombosStep">
+            <ScrollViewer VerticalScrollBarVisibility="Auto" Padding="0,0,8,0">
+                <ctl:BookingStepCombos />
+            </ScrollViewer>
+        </DataTemplate>
+        <DataTemplate x:Key="PaymentStep">
+            <ScrollViewer VerticalScrollBarVisibility="Auto" Padding="0,0,8,0">
+                <ctl:BookingStepPayment />
+            </ScrollViewer>
+        </DataTemplate>
+        <DataTemplate x:Key="DoneStep">
+            <ScrollViewer VerticalScrollBarVisibility="Auto">
+                <ctl:BookingStepDone />
+            </ScrollViewer>
+        </DataTemplate>
+    </UserControl.Resources>
     <!-- DataContext = BookingViewModel: wizard 5 bước -->
     <Grid>
         <Grid.RowDefinitions>
@@ -31,14 +54,38 @@
 
             <!-- Nội dung bước hiện tại + thanh nút -->
             <Grid Grid.Column="0">
+                <Grid.Style>
+                    <Style TargetType="Grid">
+                        <Style.Triggers>
+                            <DataTrigger Binding="{Binding CurrentStep}" Value="5">
+                                <Setter Property="Grid.ColumnSpan" Value="3" />
+                            </DataTrigger>
+                        </Style.Triggers>
+                    </Style>
+                </Grid.Style>
                 <Grid.RowDefinitions><RowDefinition Height="*" /><RowDefinition Height="Auto" /></Grid.RowDefinitions>
 
-                <Grid Grid.Row="0">
-                    <ScrollViewer VerticalScrollBarVisibility="Auto" Visibility="{Binding CurrentStep, Converter={StaticResource StepVis}, ConverterParameter=1}" Padding="0,0,8,0"><ctl:BookingStepShowtime /></ScrollViewer>
-                    <ctl:BookingStepSeats Visibility="{Binding CurrentStep, Converter={StaticResource StepVis}, ConverterParameter=2}" />
-                    <ScrollViewer VerticalScrollBarVisibility="Auto" Visibility="{Binding CurrentStep, Converter={StaticResource StepVis}, ConverterParameter=3}" Padding="0,0,8,0"><ctl:BookingStepCombos /></ScrollViewer>
-                    <ScrollViewer VerticalScrollBarVisibility="Auto" Visibility="{Binding CurrentStep, Converter={StaticResource StepVis}, ConverterParameter=4}" Padding="0,0,8,0"><ctl:BookingStepPayment /></ScrollViewer>
-                </Grid>
+                <ContentControl Grid.Row="0" Content="{Binding}" HorizontalContentAlignment="Stretch" VerticalContentAlignment="Stretch">
+                    <ContentControl.Style>
+                        <Style TargetType="ContentControl">
+                            <Setter Property="ContentTemplate" Value="{StaticResource ShowtimeStep}" />
+                            <Style.Triggers>
+                                <DataTrigger Binding="{Binding CurrentStep}" Value="2">
+                                    <Setter Property="ContentTemplate" Value="{StaticResource SeatsStep}" />
+                                </DataTrigger>
+                                <DataTrigger Binding="{Binding CurrentStep}" Value="3">
+                                    <Setter Property="ContentTemplate" Value="{StaticResource CombosStep}" />
+                                </DataTrigger>
+                                <DataTrigger Binding="{Binding CurrentStep}" Value="4">
+                                    <Setter Property="ContentTemplate" Value="{StaticResource PaymentStep}" />
+                                </DataTrigger>
+                                <DataTrigger Binding="{Binding CurrentStep}" Value="5">
+                                    <Setter Property="ContentTemplate" Value="{StaticResource DoneStep}" />
+                                </DataTrigger>
+                            </Style.Triggers>
+                        </Style>
+                    </ContentControl.Style>
+                </ContentControl>
 
                 <!-- Nút Quay lại / Tiếp tục (ẩn ở bước ⑤) -->
                 <Grid Grid.Row="1" Margin="0,16,0,0">
@@ -67,9 +114,6 @@
                 </ctl:BookingSummary.Style>
             </ctl:BookingSummary>
 
-            <ScrollViewer Grid.ColumnSpan="3" VerticalScrollBarVisibility="Auto" Visibility="{Binding CurrentStep, Converter={StaticResource StepVis}, ConverterParameter=5}">
-                <ctl:BookingStepDone />
-            </ScrollViewer>
         </Grid>
 
         <!-- Dialog hết thời gian giữ ghế -->

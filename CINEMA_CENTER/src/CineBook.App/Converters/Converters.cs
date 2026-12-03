@@ -89,31 +89,56 @@ public class CountToVisibilityConverter : IValueConverter
 /// <summary>
 /// Movie → brush poster. Tự động tải ảnh từ Resource hoặc thư mục output; nếu thiếu file sẽ chuyển sang màu nền Gradient.
 /// </summary>
-public class PosterBrushConverter : IValueConverter
+public class PosterBrushConverter : IMultiValueConverter
 {
-    public object Convert(object value, Type t, object p, CultureInfo c)
-    {
-        if (value is not Movie m) return Brushes.Transparent;
+    private static readonly Dictionary<(Uri Uri, int Width, bool Backdrop), WeakReference<ImageBrush>> PackagedBrushes = new();
 
-        if (!string.IsNullOrWhiteSpace(m.PosterUrl) && Uri.TryCreate(m.PosterUrl, UriKind.Absolute, out var uri))
+    public object Convert(object[] values, Type t, object p, CultureInfo c)
+    {
+        if (values[0] is not Movie m || values[1] is not int width) return Brushes.Transparent;
+        return TryCreatePosterBrush(m.PosterUrl, width)
+            ?? Gradient(m.PlaceholderColorHex, new Point(0, 0), new Point(1, 1));
+    }
+
+    internal static Brush? TryCreatePosterBrush(string url, int width, bool useAsBackdrop = false)
+    {
+        const string localPosterPath = "pack://application:,,,/poster/";
+        bool packaged = url.StartsWith(localPosterPath, StringComparison.OrdinalIgnoreCase);
+        if (packaged)
+            url = $"pack://application:,,,/{typeof(PosterBrushConverter).Assembly.GetName().Name};component/poster/{url[localPosterPath.Length..]}";
+        if (!Uri.TryCreate(url, UriKind.Absolute, out var uri)) return null;
+        var key = (uri, width, useAsBackdrop);
+        if (packaged && PackagedBrushes.TryGetValue(key, out var cached) && cached.TryGetTarget(out var existing))
+            return existing;
+        try
         {
-            try
+            var bitmap = new BitmapImage();
+            bitmap.BeginInit();
+            bitmap.DecodePixelWidth = width;
+            bitmap.UriSource = uri;
+            bitmap.CacheOption = BitmapCacheOption.OnLoad;
+            bitmap.EndInit();
+            var brush = new ImageBrush(bitmap) { Stretch = Stretch.UniformToFill };
+            if (useAsBackdrop)
             {
-                return new ImageBrush(new BitmapImage(uri)) { Stretch = Stretch.UniformToFill };
+                brush.AlignmentY = AlignmentY.Top;
+                brush.Viewbox = new Rect(0, .10, 1, .90);
             }
-            catch
+            if (brush.CanFreeze)
             {
-                // Thử tìm trực tiếp file trong thư mục chạy (bin/Debug/.../poster/) nếu chưa đặt Build Action = Resource
-                var fileName = Path.GetFileName(uri.LocalPath);
-                var localFile = Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "poster", fileName);
-                if (File.Exists(localFile))
+                brush.Freeze();
+                if (packaged)
                 {
-                    return new ImageBrush(new BitmapImage(new Uri(localFile, UriKind.Absolute))) { Stretch = Stretch.UniformToFill };
+                    if (PackagedBrushes.Count >= 64) PackagedBrushes.Clear();
+                    PackagedBrushes[key] = new WeakReference<ImageBrush>(brush);
                 }
             }
+            return brush;
         }
-
-        return Gradient(m.PlaceholderColorHex, new Point(0, 0), new Point(1, 1));
+        catch (Exception ex) when (ex is System.IO.IOException or InvalidOperationException or NotSupportedException)
+        {
+            return null;
+        }
     }
 
     internal static Brush Gradient(string hex, Point start, Point end)
@@ -125,14 +150,18 @@ public class PosterBrushConverter : IValueConverter
         b.Freeze();
         return b;
     }
-    public object ConvertBack(object value, Type t, object p, CultureInfo c) => throw new NotSupportedException();
+    public object[] ConvertBack(object value, Type[] t, object p, CultureInfo c) => throw new NotSupportedException();
 }
 
-/// <summary>Movie → brush backdrop (ngang): gradient từ màu phim sang navy.</summary>
+/// <summary>Poster phủ nền banner, cắt từ phần trên để ưu tiên giữ chủ thể.</summary>
 public class BackdropBrushConverter : IValueConverter
 {
     public object Convert(object value, Type t, object p, CultureInfo c)
-        => value is Movie m ? PosterBrushConverter.Gradient(m.PlaceholderColorHex, new Point(0, 0), new Point(1, 0.8)) : Brushes.Transparent;
+    {
+        if (value is not Movie movie) return Brushes.Transparent;
+        return PosterBrushConverter.TryCreatePosterBrush(movie.PosterUrl, 768, useAsBackdrop: true)
+            ?? PosterBrushConverter.Gradient(movie.PlaceholderColorHex, new Point(0, 0), new Point(1, 0.8));
+    }
     public object ConvertBack(object value, Type t, object p, CultureInfo c) => throw new NotSupportedException();
 }
 
@@ -140,14 +169,6 @@ public class BackdropBrushConverter : IValueConverter
 public class StringNotEmptyConverter : IValueConverter
 {
     public object Convert(object value, Type t, object p, CultureInfo c) => !string.IsNullOrEmpty(value as string);
-    public object ConvertBack(object value, Type t, object p, CultureInfo c) => throw new NotSupportedException();
-}
-
-/// <summary>int (bước hiện tại) == ConverterParameter → Visible, ngược lại Collapsed. Dùng cho wizard đặt vé.</summary>
-public class StepVisibilityConverter : IValueConverter
-{
-    public object Convert(object value, Type t, object p, CultureInfo c)
-        => value is int n && int.TryParse(p?.ToString(), out var step) && n == step ? Visibility.Visible : Visibility.Collapsed;
     public object ConvertBack(object value, Type t, object p, CultureInfo c) => throw new NotSupportedException();
 }
 

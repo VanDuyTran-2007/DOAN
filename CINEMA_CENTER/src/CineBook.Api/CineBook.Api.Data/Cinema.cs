@@ -2,6 +2,7 @@ namespace CineBook.Api.Data;
 
 public class Cinema
 {
+	public string? ExternalId { get; set; }
 	public string Id { get; set; } = string.Empty;
 
 	public string BrandId { get; set; } = string.Empty;

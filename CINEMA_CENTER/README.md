@@ -1,19 +1,39 @@
-# CineBook – CINEMA_CENTER (Frontend WPF)
+# CineBook – CINEMA_CENTER
 
-App đặt vé xem phim đa hệ thống rạp (CGV, Lotte Cinema, BHD Star, Cinestar). Thư mục này **chỉ chứa phần frontend**
-(UI + ViewModel + dữ liệu giả). Backend/database do team khác làm – xem [docs/BACKEND_NOTES.md](docs/BACKEND_NOTES.md).
+App đặt vé xem phim đa hệ thống rạp (CGV, Lotte Cinema, BHD Star, Cinestar). WPF gọi API ASP.NET Core cho danh mục, tài khoản và đặt vé. API lưu dữ liệu vào SQL Server hoặc Supabase PostgreSQL. Dữ liệu rạp và phim mẫu phục vụ demo. Xem [ghi chú backend](docs/BACKEND_NOTES.md).
 
 ## Cách chạy
 
-Yêu cầu: Visual Studio 2022/2026 (workload *.NET desktop development*) hoặc .NET SDK 10, Windows 10/11.
+Trên Windows, cài **.NET SDK 10**. Nếu dùng Visual Studio, cần bản hỗ trợ .NET 10 với workload **.NET desktop development**.
 
-```bash
-dotnet run --project CINEMA_CENTER/src/CineBook.App
+Sau khi clone hoặc pull, mở `CINEMA_CENTER.slnx` trong thư mục dự án. Thư mục clone có thể nằm ở ổ đĩa bất kỳ và đường dẫn có thể chứa dấu cách. Từ thư mục chứa solution, có thể kiểm tra restore và build bằng lệnh `dotnet build .\CINEMA_CENTER.slnx`.
+
+Chọn **CineBook - HTTPS Local** rồi bấm Start để mở API và WPF. WPF gọi API tại `https://localhost:7085/`. Khởi tạo database nếu cần và chạy `dotnet dev-certs https --trust` nếu máy chưa tin cậy chứng chỉ phát triển của .NET.
+
+### Khởi tạo database cho API
+
+Thực hiện trên máy chạy API, từ thư mục chứa solution. Mặc định API dùng SQL Server tại `localhost` và database `CineBookDB`. Nếu SQL Server trên máy dùng instance khác, lưu chuỗi kết nối riêng của máy bằng .NET User Secrets. Ví dụ với SQL Server Express LocalDB:
+
+```powershell
+dotnet user-secrets set --project src/CineBook.Api 'ConnectionStrings:DefaultConnection' 'Server=(localdb)\MSSQLLocalDB;Database=CineBookDB;Trusted_Connection=True;TrustServerCertificate=True;'
 ```
 
-Hoặc mở `CINEMA_CENTER/CINEMA_CENTER.slnx` (chỉ app này) hay `Solution/DOAN.slnx` (cả 2 app) trong Visual Studio và nhấn F5.
+```powershell
+dotnet run --project src/CineBook.Api --launch-profile https -- --init-db
+```
 
-Dữ liệu demo: đăng nhập bằng email/SĐT bất kỳ, mật khẩu bất kỳ (trừ `wrong-password` để thử trạng thái lỗi).
+`--init-db` áp dụng migration và nạp dữ liệu demo từ `MockData.cs`. Chạy khi tạo database lần đầu hoặc khi cập nhật có migration mới. Dùng một database mới hoặc đã được quản lý bằng migration của CineBook. Nếu dữ liệu cũ có email chính hoặc số điện thoại trùng, xử lý các tài khoản trùng trước khi áp dụng migration `AccountProfiles`.
+
+Sau khi khởi tạo, API tự bổ sung một đợt lịch 7 ngày theo giờ Việt Nam khi hết đợt demo hiện tại. API kiểm tra khi khởi động và định kỳ trong lúc chạy. Các suất chiếu cũ vẫn được giữ để tra cứu vé.
+
+Nếu chạy Local bằng PowerShell, mở hai cửa sổ tại thư mục chứa solution. Chạy `dotnet run --project src/CineBook.Api --launch-profile https` ở cửa sổ đầu và `dotnet run --project src/CineBook.App --launch-profile Local` ở cửa sổ còn lại. Có thể kiểm tra API tại `https://localhost:7085/api/movies`.
+
+**Tổng chi tiêu** lấy từ các đơn đã xác nhận của tài khoản trong cơ sở dữ liệu, gồm đơn thử nghiệm. Tab **Voucher** hiển thị các bản ghi đang ở khoảng hiệu lực UTC.
+
+Nếu muốn nhiều máy dùng cùng dữ liệu, xem [triển khai API chung và xem dữ liệu trong SSMS](docs/SHARED_API.md).
+Nếu muốn chuyển dữ liệu SQL Server lên PostgreSQL, xem [hướng dẫn chuyển CineBookDB sang Supabase](docs/SUPABASE.md).
+
+Đăng nhập Google và Facebook cần cấu hình ứng dụng OAuth trên máy chạy API. Xem [cách khai báo callback và lưu cấu hình OAuth](docs/SOCIAL_LOGIN.md).
 
 ## Cấu trúc
 
@@ -42,12 +62,13 @@ CINEMA_CENTER/
 
 | Màn hình | Ghi chú |
 |---|---|
-| Trang chủ | Hero carousel tự chuyển 6s, hàng phim cuộn ngang, rạp gần bạn (lọc theo hãng), skeleton/empty/error |
+| Trang chủ | Banner lấy poster làm nền, kéo chuột ngang hoặc tự chuyển sau 6 giây, rạp gần bạn theo thành phố đã chọn |
 | Chi tiết phim | Thanh chọn 7 ngày → lọc hãng/thành phố → rạp + giờ chiếu theo định dạng |
 | Rạp chiếu | Lọc hãng/thành phố/quận; chọn rạp xem phim + lịch chiếu |
 | Danh mục / Phim | Lọc thể loại, trạng thái, định dạng, sắp xếp; "Tải thêm" |
-| Đăng nhập / Đăng ký | Nền poster trôi chậm, panel kính mờ, validation `INotifyDataErrorInfo` |
-| Đặt vé | ① Chọn suất → ② Chọn ghế (sơ đồ sinh từ dữ liệu, zoom, đếm ngược 10:00) → ③ Bắp nước → ④ Thanh toán (mock 2s) → ⑤ Vé + QR giả |
+| Đăng nhập / Đăng ký | Xác thực qua API, định dạng ngày sinh tự động và chỉ bật nút gửi khi form hợp lệ |
+| Tài khoản cá nhân | Hồ sơ lưu vào SQL Server, ảnh đại diện, xác thực và đổi mật khẩu, voucher đang phát hành |
+| Đặt vé | Chọn suất → giữ ghế qua API → chọn bắp nước → xác nhận thanh toán mô phỏng → lưu vé thử nghiệm vào cơ sở dữ liệu |
 | Vé của tôi | Danh sách vé đã thanh toán trong phiên |
 
 ## Quy ước code
@@ -76,14 +97,12 @@ dotnet run --project src/CineBook.App -- "--page=booking:st|m01|cgv-1|20261116|4
 
 ## Giả định (quyết định nhỏ đã tự chọn)
 
-- **.NET 10** (`net10.0-windows`) thay vì .NET 8: máy dev hiện chỉ cài .NET 10 runtime, và app Villa trong cùng solution cũng dùng .NET 10.
-  Đổi về .NET 8 chỉ cần sửa `TargetFramework`.
 - Tên phim trong mock là **tên hư cấu**; poster là gradient + tên phim (không dùng poster có bản quyền). Logo hãng chỉ là chữ + màu badge.
 - Thư mục dự án: `CINEMA_CENTER/src/CineBook.App` (project/namespace `CineBook`) – gắn vào cấu trúc chung của repo `DOAN`.
 - Giữ ghế được gọi khi bấm **"Giữ ghế & tiếp tục"** ở bước ② (không giữ ngay khi vừa chọn ghế) để giảm số lần gọi API;
   đồng hồ 10:00 chạy từ lúc đó. Nếu backend muốn giữ ghế theo từng lần bấm, chỉ cần đổi `ToggleSeat` trong `BookingViewModel`.
-- Ngày sinh khi đăng ký nhập tay dạng `dd/MM/yyyy` (chưa có DatePicker theo theme).
-- Không bắt buộc đăng nhập để đặt vé trong bản demo; backend nên yêu cầu token ở `POST /api/bookings`.
-- Trailer, "Nhắc tôi", Google/Facebook, Quên mật khẩu, trang Tài khoản: chỉ hiện toast (chưa có backend).
+- Ngày sinh khi đăng ký nhận 8 chữ số và tự định dạng thành `dd/MM/yyyy`.
+- Đăng nhập trước khi giữ ghế hoặc đặt vé. API kiểm tra cookie phiên và chủ sở hữu đơn. Xác nhận thanh toán mô phỏng mặc định bật ở môi trường Development.
+- "Nhắc tôi" và Quên mật khẩu hiện chỉ hiện toast.
 - Mã QR trên vé là **placeholder** (không quét được).
-- Vị trí: mock luôn trả TP.HCM; người dùng đổi thành phố thủ công ở Header (kể cả khi bị từ chối quyền vị trí).
+- Trang chủ ưu tiên thành phố lưu trong tài khoản khi thành phố đó có trong danh mục demo. Khi chưa chọn, vị trí mặc định của bản demo là TP.HCM.

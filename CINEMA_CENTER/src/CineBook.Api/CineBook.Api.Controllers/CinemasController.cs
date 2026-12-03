@@ -1,37 +1,24 @@
-using System.Linq;
-using System.Threading.Tasks;
-using CineBook.Api.Data;
+using CineBook.Api.Services;
 using Microsoft.AspNetCore.Mvc;
-using Microsoft.EntityFrameworkCore;
+using Microsoft.AspNetCore.Mvc.ModelBinding;
 
 namespace CineBook.Api.Controllers;
 
 [ApiController]
 [Route("api")]
-public class CinemasController : ControllerBase
+public sealed class CinemasController(CatalogService catalog) : ControllerBase
 {
-	private readonly CineBookDbContext _db;
+    [HttpGet("brands")]
+    public async Task<IActionResult> GetBrands(CancellationToken ct) => Ok(await catalog.BrandsAsync(ct));
 
-	public CinemasController(CineBookDbContext db)
-	{
-		_db = db;
-	}
+    [HttpGet("cinemas")]
+    public async Task<IActionResult> GetCinemas(CancellationToken ct) => Ok(await catalog.CinemasAsync(ct));
 
-	[HttpGet("brands")]
-	public async Task<IActionResult> GetBrands()
-	{
-		return Ok(await _db.Brands.ToListAsync());
-	}
+    [HttpGet("cinemas/nearby")]
+    public async Task<IActionResult> GetNearby([FromQuery, BindRequired] double lat, [FromQuery, BindRequired] double lng,
+        [FromQuery] double radiusKm = 40, CancellationToken ct = default) =>
+        Ok(await catalog.NearbyAsync(lat, lng, radiusKm, ct));
 
-	[HttpGet("cinemas")]
-	public async Task<IActionResult> GetCinemas()
-	{
-		return Ok(await _db.Cinemas.Include((Cinema c) => c.Brand).ToListAsync());
-	}
-
-	[HttpGet("cinemas/{id}/movies")]
-	public async Task<IActionResult> GetMoviesAtCinema(string id)
-	{
-		return Ok(await _db.Movies.Where((Movie m) => m.Status == "NowShowing").ToListAsync());
-	}
+    [HttpGet("cinemas/{id}/movies")]
+    public async Task<IActionResult> GetMoviesAtCinema(string id, CancellationToken ct) => Ok(await catalog.MoviesAtCinemaAsync(id, ct));
 }

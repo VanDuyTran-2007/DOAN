@@ -1,7 +1,15 @@
 # BACKEND_NOTES – CineBook (CINEMA_CENTER)
 
-Tài liệu dành cho **backend/database team**. Frontend (WPF) chỉ giao tiếp qua các interface trong
-`src/CineBook.App/Services/Interfaces/Interfaces.cs`. Hiện tất cả đang dùng **Mock service** (dữ liệu cứng).
+WPF gọi các interface dịch vụ. Các triển khai HTTP dùng chung `ApiTransport` và cookie phiên CineBook.
+Controller ASP.NET Core định tuyến, xác thực và gọi service. `CatalogService` xử lý tra cứu,
+`ReservationService` xử lý ghế và đơn, các service tài khoản xử lý hồ sơ và xác thực.
+
+Giữ ghế, nhả ghế, tạo đơn, xác nhận thanh toán mô phỏng và xem vé yêu cầu phiên đăng nhập.
+Mỗi giao dịch ghi khóa bản ghi suất chiếu trong database. Các yêu cầu tranh cùng ghế chạy tuần tự.
+Đơn được tính giá ở API, dùng mã giữ ghế để nhận lại đơn khi gửi lại yêu cầu, và chỉ hiển thị cho chủ đơn.
+Dữ liệu lịch chiếu và phim là dữ liệu demo. Xác nhận thanh toán thử cần bật `CineBook__EnableDemoPayments=true` trên máy chủ dùng chung.
+
+Các phần ghi **gợi ý** bên dưới mô tả hướng mở rộng. Phiên hiện tại dùng cookie thay cho các trường JWT trong ví dụ cũ.
 
 Cách tìm nhanh trong Visual Studio: `View → Task List`, thêm 3 token `TODO-BACKEND`, `NOTE-DB`, `WARNING-BACKEND`
 (*Tools → Options → Environment → Task List → Tokens*). Hoặc tìm toàn solution theo 3 chuỗi đó.

@@ -15,6 +15,9 @@
             <TextBlock Style="{StaticResource TextCaption}" Margin="0,4,0,0">
                 <Run Text="Tối đa " /><Run Text="8" /><Run Text=" ghế mỗi lần đặt. Đã chọn: " /><Run Text="{Binding SelectedSeats.Count, Mode=OneWay}" FontWeight="Bold" />
             </TextBlock>
+            <TextBlock Text="{Binding SeatRefreshMessage}" Style="{StaticResource TextCaption}"
+                       TextWrapping="Wrap" Margin="0,4,0,0"
+                       Visibility="{Binding SeatRefreshMessage, Converter={StaticResource NullToCollapsed}}" />
         </StackPanel>
 
         <!-- Cảnh báo ghế trống lẻ -->

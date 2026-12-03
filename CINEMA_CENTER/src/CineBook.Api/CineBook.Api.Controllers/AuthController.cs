@@ -1,104 +1,79 @@
-using System;
-using System.Security.Cryptography;
-using System.Text;
-using System.Threading.Tasks;
+using System.Security.Claims;
 using CineBook.Api.Data;
+using Microsoft.AspNetCore.Authentication;
+using Microsoft.AspNetCore.Authentication.Cookies;
+using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
-using Microsoft.EntityFrameworkCore;
+using CineBook.Api.Services;
 
 namespace CineBook.Api.Controllers;
 
 [ApiController]
 [Route("api/auth")]
-public class AuthController : ControllerBase
+public sealed class AuthController(AccountAuthenticationService accounts, DesktopTokens tokens) : ControllerBase
 {
-	private readonly CineBookDbContext _db;
+    [HttpPost("sign-in")]
+    public async Task<IActionResult> SignIn(SignInDto request, CancellationToken ct) =>
+        await SignInAccountAsync(await accounts.SignInAsync(request, ct));
 
-	public AuthController(CineBookDbContext db)
-	{
-		_db = db;
-	}
+    [HttpPost("sign-up")]
+    public async Task<IActionResult> SignUp(SignUpDto request, CancellationToken ct) =>
+        await SignInAccountAsync(await accounts.SignUpAsync(request, ct));
 
-	private static string HashPassword(string password)
-	{
-		byte[] inArray = SHA256.HashData(Encoding.UTF8.GetBytes("CineBookSalt2026:" + password));
-		return Convert.ToHexString(inArray);
-	}
+    private async Task<IActionResult> SignInAccountAsync(User user)
+    {
+        await StartSessionAsync(HttpContext, user);
+        return Ok(new { Success = true, User = ToUser(user) });
+    }
 
-	private static bool VerifyPassword(string password, string storedHash)
-	{
-		if (storedHash.StartsWith("PLAIN:", StringComparison.Ordinal))
-		{
-			return storedHash.Substring("PLAIN:".Length) == password;
-		}
-		return string.Equals(HashPassword(password), storedHash, StringComparison.OrdinalIgnoreCase);
-	}
+    [Authorize]
+    [AllowDuringPasswordSetup]
+    [HttpPost("sign-out")]
+    public async Task<IActionResult> SignOutAccount(CancellationToken ct)
+    {
+        await tokens.RevokeAsync(User, ct);
+        await HttpContext.SignOutAsync();
+        return NoContent();
+    }
 
-	[HttpPost("sign-in")]
-	public async Task<IActionResult> SignIn([FromBody] SignInDto req)
-	{
-		string id = req.Identity?.Trim() ?? "";
-		User user = await _db.Users.FirstOrDefaultAsync((User u) => u.Email == id || u.Phone == id);
-		if (user == null || !VerifyPassword(req.Password, user.PasswordHash))
-		{
-			return Ok(new
-			{
-				Success = false,
-				Error = "Email/SĐT hoặc mật khẩu không đúng",
-				User = (object)null
-			});
-		}
-		if (user.IsLocked)
-		{
-			return Ok(new
-			{
-				Success = false,
-				Error = "Tài khoản đã bị khóa",
-				User = (object)null
-			});
-		}
-		return Ok(new
-		{
-			Success = true,
-			Error = (string)null,
-			User = new { user.Id, user.FullName, user.Email, user.Phone, user.AvatarUrl, user.MemberTier }
-		});
-	}
+    [Authorize(AuthenticationSchemes = CookieAuthenticationDefaults.AuthenticationScheme)]
+    [ResponseCache(NoStore = true, Location = ResponseCacheLocation.None)]
+    [HttpPost("desktop-session")]
+    public async Task<IActionResult> IssueDesktopSession(CancellationToken ct)
+    {
+        if (!Request.IsHttps || User.HasClaim("password_setup", "true")) return Forbid();
+        return Ok(await tokens.IssueAsync(User.FindFirstValue(ClaimTypes.NameIdentifier)!, ct));
+    }
 
-	[HttpPost("sign-up")]
-	public async Task<IActionResult> SignUp([FromBody] SignUpDto req)
-	{
-		string email = req.Email.Trim();
-		string phone = req.Phone.Trim();
-		if (await _db.Users.AnyAsync((User u) => u.Email == email || u.Phone == phone))
-		{
-			return Ok(new
-			{
-				Success = false,
-				Error = "Email hoặc số điện thoại đã được đăng ký",
-				User = (object)null
-			});
-		}
-		User user = new User
-		{
-			Id = "u-" + Guid.NewGuid().ToString("N").Substring(0, 10),
-			FullName = req.FullName.Trim(),
-			Email = email,
-			Phone = phone,
-			PasswordHash = HashPassword(req.Password),
-			AvatarUrl = "",
-			MemberTier = "Standard",
-			BirthDate = (req.BirthDate.HasValue ? new DateOnly?(DateOnly.FromDateTime(req.BirthDate.Value)) : ((DateOnly?)null)),
-			IsLocked = false,
-			CreatedAtUtc = DateTime.UtcNow
-		};
-		_db.Users.Add(user);
-		await _db.SaveChangesAsync();
-		return Ok(new
-		{
-			Success = true,
-			Error = (string)null,
-			User = new { user.Id, user.FullName, user.Email, user.Phone, user.AvatarUrl, user.MemberTier }
-		});
-	}
+    [ResponseCache(NoStore = true, Location = ResponseCacheLocation.None)]
+    [HttpPost("desktop-session/refresh")]
+    public async Task<IActionResult> RefreshDesktopSession(DesktopRefreshDto request, CancellationToken ct)
+    {
+        if (!Request.IsHttps) return BadRequest();
+        return Ok(await tokens.RefreshAsync(request.RefreshToken, ct));
+    }
+
+    [Authorize]
+    [ResponseCache(NoStore = true, Location = ResponseCacheLocation.None)]
+    [HttpGet("desktop-session/me")]
+    public async Task<IActionResult> GetDesktopUser(CancellationToken ct) =>
+        Ok(ToUser(await tokens.GetUserAsync(User.FindFirstValue(ClaimTypes.NameIdentifier)!, ct)));
+
+    internal static object ToUser(User user) =>
+        new { user.Id, user.FullName, user.Email, user.Phone, user.AvatarUrl, user.MemberTier,
+            RequiresPasswordSetup = user.PasswordHash.Length == 0 };
+
+    internal static Task StartSessionAsync(HttpContext context, User user)
+    {
+        var identity = new ClaimsIdentity(CookieAuthenticationDefaults.AuthenticationScheme);
+        identity.AddClaim(new(ClaimTypes.NameIdentifier, user.Id));
+        identity.AddClaim(new("session_version", user.SessionVersion.ToString("N")));
+        if (user.PasswordHash.Length == 0) identity.AddClaim(new("password_setup", "true"));
+        return context.SignInAsync(new ClaimsPrincipal(identity));
+    }
 }
+
+[AttributeUsage(AttributeTargets.Method)]
+internal sealed class AllowDuringPasswordSetupAttribute : Attribute;
+
+public sealed record DesktopRefreshDto([System.ComponentModel.DataAnnotations.StringLength(76)] string RefreshToken);

@@ -2,12 +2,13 @@
 
   <PropertyGroup>
     <OutputType>WinExe</OutputType>
-    <TargetFramework>net10.0-windows</TargetFramework>
+    <TargetFramework>net10.0-windows10.0.19041.0</TargetFramework>
     <Nullable>enable</Nullable>
     <ImplicitUsings>enable</ImplicitUsings>
     <UseWPF>true</UseWPF>
     <RootNamespace>CineBook</RootNamespace>
     <AssemblyName>CineBook</AssemblyName>
+    <ApplicationIcon>Assets\CineBook.ico</ApplicationIcon>
     <ApplicationHighDpiMode>PerMonitorV2</ApplicationHighDpiMode>
   </PropertyGroup>
 
@@ -36,13 +37,13 @@
 
   <ItemGroup>
     <PackageReference Include="CommunityToolkit.Mvvm" Version="8.4.0" />
+    <PackageReference Include="Microsoft.AspNetCore.SignalR.Client" Version="10.0.15" />
     <PackageReference Include="Microsoft.Extensions.Hosting" Version="9.0.0" />
+    <PackageReference Include="QRCoder" Version="1.9.0" />
   </ItemGroup>
 
   <ItemGroup>
-    <Resource Include="poster\arnie.jpg" />
-    <Resource Include="poster\BC3T.jpg" />
-    <Resource Include="poster\Call From The Deep - Copy.jpg" />
+    <Resource Include="Assets\CineBook.ico" />
     <Resource Include="poster\Call From The Deep.jpg" />
     <Resource Include="poster\City of Shadows - Copy.jpg" />
     <Resource Include="poster\City of Shadows.jpg" />

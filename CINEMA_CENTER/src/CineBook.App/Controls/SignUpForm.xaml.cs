@@ -5,4 +5,5 @@ namespace CineBook.Controls;
 public partial class SignUpForm : UserControl
 {
     public SignUpForm() => InitializeComponent();
+
 }
