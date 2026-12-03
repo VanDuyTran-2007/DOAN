@@ -35,7 +35,7 @@
                                         </TextBlock>
                                     </StackPanel>
                                     <StackPanel Grid.Column="1" HorizontalAlignment="Right">
-                                        <TextBlock Text="{Binding Code}" FontSize="18" FontWeight="ExtraBold" Foreground="{StaticResource AccentGold}" HorizontalAlignment="Right" />
+                                        <TextBlock Text="{Binding Code}" FontSize="18" FontWeight="ExtraBold" Foreground="{StaticResource TextPrimary}" HorizontalAlignment="Right" />
                                         <TextBlock Text="{Binding TotalAmount, Converter={StaticResource Money}}" HorizontalAlignment="Right" Margin="0,4,0,0" />
                                     </StackPanel>
                                 </Grid>

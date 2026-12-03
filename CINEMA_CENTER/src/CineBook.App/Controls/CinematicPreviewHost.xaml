@@ -22,9 +22,7 @@
                                 <ctl:CinematicTrailerPlayer x:Name="PreviewVideo" Focusable="False" />
                                 <TextBlock Text="{Binding Title}" Style="{StaticResource TextH3}" TextWrapping="Wrap" Margin="2,9,2,3" />
                                 <WrapPanel Margin="2,0,2,7">
-                                    <Border Background="{Binding AgeRating, Converter={StaticResource AgeBrush}}" CornerRadius="8" Padding="6,2" Margin="0,0,7,3">
-                                        <TextBlock Text="{Binding AgeRating}" FontSize="11" FontWeight="Bold" />
-                                    </Border>
+                                    <ctl:AgeBadge Code="{Binding AgeRating}" Margin="0,0,7,3" />
                                     <TextBlock Foreground="{StaticResource AccentGold}" Margin="0,0,7,3"
                                                Text="{Binding RatingText, StringFormat='★ {0}'}" Visibility="{Binding HasRating, Converter={StaticResource BoolToVis}}" />
                                     <TextBlock Text="{Binding GenresText}" Style="{StaticResource TextCaption}" TextWrapping="Wrap" Margin="0,0,0,3" />

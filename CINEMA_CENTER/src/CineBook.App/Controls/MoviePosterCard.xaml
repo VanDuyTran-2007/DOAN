@@ -27,24 +27,22 @@
                 <!-- Nhãn tuổi (góc trên trái) -->
                 <ctl:AgeBadge Code="{Binding AgeRating}" HorizontalAlignment="Left" VerticalAlignment="Top" Margin="8" />
 
-                <!-- Badge HOT -->
-                <Border HorizontalAlignment="Right" VerticalAlignment="Top" Margin="8" Padding="8,2" CornerRadius="999"
-                        Background="{StaticResource AccentGold}" Visibility="{Binding IsHot, Converter={StaticResource BoolToVis}}">
-                    <TextBlock Text="HOT" FontSize="11" FontWeight="ExtraBold" Foreground="{StaticResource NavyDarkest}" />
-                </Border>
-
-                <!-- Rating (góc dưới trái) -->
-                <ctl:RatingBadge Score="{Binding Rating}" HorizontalAlignment="Left" VerticalAlignment="Bottom" Margin="8"
-                                 Visibility="{Binding HasRating, Converter={StaticResource BoolToVis}}" />
-
-                <Border BorderThickness="2" BorderBrush="{StaticResource AccentGold}" CornerRadius="8" IsHitTestVisible="False"
+                <Border BorderThickness="2" BorderBrush="{StaticResource FocusRing}" CornerRadius="10" IsHitTestVisible="False"
                         Visibility="{Binding IsKeyboardFocused, ElementName=Root, Converter={StaticResource BoolToVis}}" />
             </Grid>
 
-            <TextBlock Text="{Binding Title}" FontWeight="SemiBold" FontSize="15" TextTrimming="CharacterEllipsis" Margin="2,12,2,0" />
-            <TextBlock Text="{Binding GenresText}" Style="{StaticResource TextCaption}" TextTrimming="CharacterEllipsis" Margin="2,2,2,0" />
+            <!-- Tên phim tối đa 2 dòng; chiều cao cố định để các thẻ trong hàng thẳng nhau -->
+            <TextBlock Text="{Binding Title}" FontWeight="SemiBold" FontSize="15" TextWrapping="Wrap" Height="46"
+                       LineHeight="22" LineStackingStrategy="BlockLineHeight" TextTrimming="CharacterEllipsis" Margin="2,10,2,0" />
+            <DockPanel Margin="2,2,2,0">
+                <StackPanel DockPanel.Dock="Left" Orientation="Horizontal" Margin="0,0,8,0" Visibility="{Binding HasRating, Converter={StaticResource BoolToVis}}">
+                    <Path Data="{StaticResource IconStar}" Fill="{StaticResource AccentGold}" Width="11" Height="11" Stretch="Uniform" VerticalAlignment="Center" Margin="0,0,4,0" />
+                    <TextBlock Text="{Binding RatingText}" Style="{StaticResource TextCaption}" Foreground="{StaticResource TextPrimary}" FontWeight="SemiBold" />
+                </StackPanel>
+                <TextBlock Text="{Binding GenresText}" Style="{StaticResource TextCaption}" TextTrimming="CharacterEllipsis" />
+            </DockPanel>
             <!-- Phim sắp chiếu: hiện ngày khởi chiếu -->
-            <TextBlock x:Name="ReleaseText" Style="{StaticResource TextCaption}" Foreground="{StaticResource AccentGold}" Margin="2,2,2,0" Visibility="Collapsed" />
+            <TextBlock x:Name="ReleaseText" Style="{StaticResource TextCaption}" Foreground="{StaticResource TextMuted}" Margin="2,2,2,0" Visibility="Collapsed" />
         </StackPanel>
     </Border>
 </UserControl>

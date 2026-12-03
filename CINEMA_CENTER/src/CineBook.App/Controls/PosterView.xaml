@@ -3,7 +3,7 @@
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              x:Name="Root">
     <!-- Poster: DataContext = Movie. Chưa có ảnh thật → gradient + tên phim (Viewbox tự thu nhỏ chữ cho vừa poster nhỏ) -->
-    <Border CornerRadius="8">
+    <Border CornerRadius="10">
         <Border.Background>
             <MultiBinding Converter="{StaticResource PosterBrush}" Mode="OneWay">
                 <Binding />

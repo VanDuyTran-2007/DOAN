@@ -7,7 +7,7 @@
     <UserControl.Resources>
         <Style x:Key="KeyboardRing">
             <Setter Property="Control.Template">
-                <Setter.Value><ControlTemplate><Rectangle Margin="-3" RadiusX="9" RadiusY="9" Stroke="{StaticResource AccentGold}" StrokeThickness="1.5" /></ControlTemplate></Setter.Value>
+                <Setter.Value><ControlTemplate><Rectangle Margin="-3" RadiusX="9" RadiusY="9" Stroke="{StaticResource FocusRing}" StrokeThickness="1.5" /></ControlTemplate></Setter.Value>
             </Setter>
         </Style>
 
@@ -58,7 +58,7 @@
                     <Border.Effect><BlurEffect Radius="70" KernelType="Gaussian" RenderingBias="Performance" /></Border.Effect>
                     <Border.CacheMode><BitmapCache RenderAtScale="0.5" /></Border.CacheMode>
                 </Border>
-                <Rectangle Grid.ColumnSpan="2" Fill="#B3070F1F" />
+                <Rectangle Grid.ColumnSpan="2" Fill="#B30E0F13" />
 
                 <!-- Key art sắc nét chiếm phần phải, mép trái tan dần vào nền -->
                 <Border Grid.Column="1" Margin="-220,0,0,0" Background="{Binding Converter={StaticResource BackdropBrush}, ConverterParameter=Art}">
@@ -75,9 +75,9 @@
                 <Rectangle Grid.ColumnSpan="2">
                     <Rectangle.Fill>
                         <LinearGradientBrush StartPoint="0,0.5" EndPoint="1,0.5">
-                            <GradientStop Color="#CC070F1F" Offset="0" />
-                            <GradientStop Color="#80070F1F" Offset="0.38" />
-                            <GradientStop Color="#00070F1F" Offset="0.6" />
+                            <GradientStop Color="#CC0E0F13" Offset="0" />
+                            <GradientStop Color="#800E0F13" Offset="0.38" />
+                            <GradientStop Color="#000E0F13" Offset="0.6" />
                         </LinearGradientBrush>
                     </Rectangle.Fill>
                 </Rectangle>
@@ -85,16 +85,16 @@
                 <Rectangle Grid.ColumnSpan="2" Height="90" VerticalAlignment="Top">
                     <Rectangle.Fill>
                         <LinearGradientBrush StartPoint="0,0" EndPoint="0,1">
-                            <GradientStop Color="#80070F1F" Offset="0" />
-                            <GradientStop Color="#00070F1F" Offset="1" />
+                            <GradientStop Color="#800E0F13" Offset="0" />
+                            <GradientStop Color="#000E0F13" Offset="1" />
                         </LinearGradientBrush>
                     </Rectangle.Fill>
                 </Rectangle>
                 <Rectangle Grid.ColumnSpan="2" Height="200" VerticalAlignment="Bottom">
                     <Rectangle.Fill>
                         <LinearGradientBrush StartPoint="0,0" EndPoint="0,1">
-                            <GradientStop Color="#00070F1F" Offset="0" />
-                            <GradientStop Color="#B3070F1F" Offset="0.6" />
+                            <GradientStop Color="#000E0F13" Offset="0" />
+                            <GradientStop Color="#B30E0F13" Offset="0.6" />
                             <GradientStop Color="{StaticResource NavyDarkestColor}" Offset="1" />
                         </LinearGradientBrush>
                     </Rectangle.Fill>
@@ -104,9 +104,9 @@
                 <StackPanel Grid.ColumnSpan="2" VerticalAlignment="Center" HorizontalAlignment="Left" Margin="64,0,0,20" MaxWidth="560">
                     <StackPanel Orientation="Horizontal" Margin="0,0,0,16">
                         <ctl:AgeBadge Code="{Binding AgeRating}" VerticalAlignment="Center" Margin="0,0,10,0" />
-                        <Border Padding="10,3" CornerRadius="999" BorderThickness="1" BorderBrush="{StaticResource AccentGold}" VerticalAlignment="Center"
+                        <Border Padding="10,3" CornerRadius="999" BorderThickness="1" BorderBrush="{StaticResource TextMuted}" VerticalAlignment="Center"
                                 Visibility="{Binding IsHot, Converter={StaticResource BoolToVis}}">
-                            <TextBlock Text="Phim HOT" FontSize="12" FontWeight="SemiBold" Foreground="{StaticResource AccentGold}" />
+                            <TextBlock Text="Phim HOT" FontSize="12" FontWeight="SemiBold" Foreground="{StaticResource TextSecondary}" />
                         </Border>
                     </StackPanel>
 

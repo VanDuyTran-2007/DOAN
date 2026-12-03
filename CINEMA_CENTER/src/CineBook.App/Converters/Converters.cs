@@ -61,23 +61,6 @@ public class MoneyConverter : IValueConverter
     public object ConvertBack(object value, Type t, object p, CultureInfo c) => throw new NotSupportedException();
 }
 
-/// <summary>AgeRating → màu nhãn tuổi lấy từ theme.</summary>
-public class AgeRatingBrushConverter : IValueConverter
-{
-    public object Convert(object value, Type t, object p, CultureInfo c)
-    {
-        string key = value is AgeRating a ? a switch
-        {
-            AgeRating.P or AgeRating.K => "Success",
-            AgeRating.T13 => "AccentGold",
-            AgeRating.T16 => "BurgundyHover",
-            _ => "Error"
-        } : "TextMuted";
-        return (Brush)Application.Current.FindResource(key);
-    }
-    public object ConvertBack(object value, Type t, object p, CultureInfo c) => throw new NotSupportedException();
-}
-
 /// <summary>int → Visible nếu lớn hơn 0.</summary>
 public class CountToVisibilityConverter : IValueConverter
 {

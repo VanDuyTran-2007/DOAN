@@ -28,19 +28,9 @@ public class RatingWidthConverter : IValueConverter
     public object ConvertBack(object value, Type t, object p, CultureInfo c) => throw new NotSupportedException();
 }
 
-/// <summary>
-/// Repeats the bound text separated by spaces, e.g. "T18" -> "T18 T18 T18".
-/// Single-character codes (P, K) repeat more times so the strip stays filled.
-/// Used only by AgeBadge for the thin strip at the bottom.
-/// </summary>
-public class RepeatTextConverter : IValueConverter
+/// <summary>Any value (enum or string) -> its text, so XAML triggers can compare it. Used by AgeBadge.</summary>
+public class ToTextConverter : IValueConverter
 {
-    public object Convert(object value, Type t, object p, CultureInfo c)
-    {
-        string text = value?.ToString() ?? "";
-        if (text.Length == 0) return "";
-        int count = text.Length == 1 ? 6 : 3;
-        return string.Join(" ", Enumerable.Repeat(text, count));
-    }
+    public object Convert(object value, Type t, object p, CultureInfo c) => value?.ToString() ?? "";
     public object ConvertBack(object value, Type t, object p, CultureInfo c) => throw new NotSupportedException();
 }

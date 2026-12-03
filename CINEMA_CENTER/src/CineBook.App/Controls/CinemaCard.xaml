@@ -9,7 +9,7 @@
             <Grid>
                 <!-- Badge brand: màu theo hãng -->
                 <local:BrandLogo BrandId="{Binding Brand.Id}" BrandName="{Binding Brand.Name}" />
-                <TextBlock Text="{Binding DistanceText}" HorizontalAlignment="Right" Foreground="{StaticResource AccentGold}" FontWeight="SemiBold" />
+                <TextBlock Text="{Binding DistanceText}" HorizontalAlignment="Right" Foreground="{StaticResource TextPrimary}" FontWeight="SemiBold" />
             </Grid>
             <TextBlock Text="{Binding Name}" Style="{StaticResource TextH3}" Margin="0,12,0,4" TextTrimming="CharacterEllipsis" />
             <StackPanel Orientation="Horizontal">

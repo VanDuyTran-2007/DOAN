@@ -131,7 +131,7 @@
                 </Grid>
 
                 <!-- Chọn thành phố -->
-                <Path Data="{StaticResource IconLocation}" Fill="{StaticResource AccentGold}" Width="18" Height="18" Stretch="Uniform" Margin="0,0,6,0" />
+                <Path Data="{StaticResource IconLocation}" Fill="{StaticResource TextSecondary}" Width="18" Height="18" Stretch="Uniform" Margin="0,0,6,0" />
                 <ComboBox ItemsSource="{Binding Cities}" SelectedItem="{Binding State.SelectedCity, Mode=TwoWay}"
                           Width="120" Padding="10,7" Margin="0,0,16,0">
                     <ComboBox.ItemTemplate><DataTemplate><TextBlock Text="{Binding City}" /></DataTemplate></ComboBox.ItemTemplate>
