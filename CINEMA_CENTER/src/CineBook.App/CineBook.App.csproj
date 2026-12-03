@@ -40,7 +40,6 @@
   </ItemGroup>
 
   <ItemGroup>
-    <Resource Include="poster\arnie - Copy.jpg" />
     <Resource Include="poster\arnie.jpg" />
     <Resource Include="poster\BC3T.jpg" />
     <Resource Include="poster\Call From The Deep - Copy.jpg" />
