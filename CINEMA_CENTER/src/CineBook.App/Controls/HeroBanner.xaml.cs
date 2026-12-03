@@ -1,3 +1,4 @@
+using System.ComponentModel;
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Controls.Primitives;
@@ -14,11 +15,36 @@ public partial class HeroBanner : UserControl
     private bool _dragging;
     private bool _settling;
     private int _direction;
+    private HomeViewModel? _vm;
 
     public HeroBanner()
     {
         InitializeComponent();
-        Unloaded += (_, _) => ClearSlides();
+        Unloaded += (_, _) =>
+        {
+            ClearSlides();
+            Watch(null);
+        };
+        Loaded += (_, _) => Watch(DataContext as HomeViewModel);
+        DataContextChanged += (_, _) => { if (IsLoaded) Watch(DataContext as HomeViewModel); };
+    }
+
+    private void Watch(HomeViewModel? vm)
+    {
+        if (_vm is not null) _vm.PropertyChanged -= OnViewModelChanged;
+        _vm = vm;
+        if (_vm is not null) _vm.PropertyChanged += OnViewModelChanged;
+    }
+
+    /// <summary>Khi banner tự chuyển phim (không phải do kéo), làm mờ dần slide mới thay vì đổi đột ngột.</summary>
+    private void OnViewModelChanged(object? sender, PropertyChangedEventArgs e)
+    {
+        if (e.PropertyName != nameof(HomeViewModel.CurrentHero) || _dragging || _settling) return;
+        if (!SystemParameters.ClientAreaAnimation) return;
+        CurrentSlide.BeginAnimation(OpacityProperty, new DoubleAnimation(0.25, 1, TimeSpan.FromMilliseconds(380))
+        {
+            EasingFunction = new CubicEase { EasingMode = EasingMode.EaseOut },
+        });
     }
 
     private void OnPointerDown(object sender, MouseButtonEventArgs e)

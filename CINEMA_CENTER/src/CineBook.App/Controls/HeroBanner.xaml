@@ -2,74 +2,162 @@
              xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              xmlns:ctl="clr-namespace:CineBook.Controls"
-             x:Name="Root" Height="440">
+             x:Name="Root" Height="560">
     <!-- DataContext = HomeViewModel. -->
     <UserControl.Resources>
-        <!-- Chấm điều hướng: chấm đang chọn dài ra thành pill burgundy -->
+        <Style x:Key="KeyboardRing">
+            <Setter Property="Control.Template">
+                <Setter.Value><ControlTemplate><Rectangle Margin="-3" RadiusX="9" RadiusY="9" Stroke="{StaticResource AccentGold}" StrokeThickness="1.5" /></ControlTemplate></Setter.Value>
+            </Setter>
+        </Style>
+
+        <!-- Năm ngôi sao: hàng xám bên dưới, hàng vàng bên trên bị cắt theo điểm (7.5/10 → 75%) -->
+        <DataTemplate x:Key="StarRow">
+            <StackPanel Orientation="Horizontal">
+                <Path Data="{StaticResource IconStar}" Width="18" Height="18" Stretch="Uniform" Margin="0,0,4,0" Fill="{Binding Tag, RelativeSource={RelativeSource AncestorType=ContentPresenter}}" />
+                <Path Data="{StaticResource IconStar}" Width="18" Height="18" Stretch="Uniform" Margin="0,0,4,0" Fill="{Binding Tag, RelativeSource={RelativeSource AncestorType=ContentPresenter}}" />
+                <Path Data="{StaticResource IconStar}" Width="18" Height="18" Stretch="Uniform" Margin="0,0,4,0" Fill="{Binding Tag, RelativeSource={RelativeSource AncestorType=ContentPresenter}}" />
+                <Path Data="{StaticResource IconStar}" Width="18" Height="18" Stretch="Uniform" Margin="0,0,4,0" Fill="{Binding Tag, RelativeSource={RelativeSource AncestorType=ContentPresenter}}" />
+                <Path Data="{StaticResource IconStar}" Width="18" Height="18" Stretch="Uniform" Fill="{Binding Tag, RelativeSource={RelativeSource AncestorType=ContentPresenter}}" />
+            </StackPanel>
+        </DataTemplate>
+
+        <!-- Thanh tiến trình chọn phim: thanh đang chọn dài và sáng hơn -->
         <Style x:Key="DotButton" TargetType="Button">
             <Setter Property="Cursor" Value="Hand" />
+            <!-- Viền vàng chỉ hiện khi di chuyển bằng bàn phím (Tab), không hiện khi bấm chuột -->
+            <Setter Property="FocusVisualStyle" Value="{StaticResource KeyboardRing}" />
             <Setter Property="Template">
                 <Setter.Value>
                     <ControlTemplate TargetType="Button">
-                        <Border x:Name="Dot" Height="8" Width="8" CornerRadius="4" Margin="4" Background="{StaticResource TextMuted}" />
+                        <!-- Vùng bấm cao 20px, thanh hiển thị chỉ 3px -->
+                        <Border Background="Transparent" Height="20" Padding="3,0">
+                            <Border x:Name="Bar" Height="3" Width="28" CornerRadius="2" Background="#59FFFFFF" VerticalAlignment="Center" />
+                        </Border>
                         <ControlTemplate.Triggers>
+                            <Trigger Property="IsMouseOver" Value="True"><Setter TargetName="Bar" Property="Background" Value="#A6FFFFFF" /></Trigger>
                             <DataTrigger Binding="{Binding IsActive}" Value="True">
-                                <Setter TargetName="Dot" Property="Width" Value="28" />
-                                <Setter TargetName="Dot" Property="Background" Value="{StaticResource Burgundy}" />
+                                <Setter TargetName="Bar" Property="Width" Value="52" />
+                                <Setter TargetName="Bar" Property="Background" Value="{StaticResource TextPrimary}" />
                             </DataTrigger>
-                            <Trigger Property="IsMouseOver" Value="True"><Setter TargetName="Dot" Property="Background" Value="{StaticResource TextSecondary}" /></Trigger>
                         </ControlTemplate.Triggers>
                     </ControlTemplate>
                 </Setter.Value>
             </Setter>
         </Style>
-                <DataTemplate x:Key="HeroSlide">
-                    <Grid Background="{Binding Converter={StaticResource BackdropBrush}}">
-                        <!-- Gradient navy phủ từ trái (cho chữ dễ đọc) và từ dưới lên -->
-                        <Rectangle>
-                            <Rectangle.Fill>
-                                <LinearGradientBrush StartPoint="0,0.5" EndPoint="1,0.5">
-                                    <GradientStop Color="{StaticResource NavyDarkestColor}" Offset="0" />
-                                    <GradientStop Color="#E6070F1F" Offset="0.36" />
-                                    <GradientStop Color="#26070F1F" Offset="1" />
-                                </LinearGradientBrush>
-                            </Rectangle.Fill>
-                        </Rectangle>
-                        <Rectangle Height="140" VerticalAlignment="Bottom">
-                            <Rectangle.Fill>
-                                <LinearGradientBrush StartPoint="0,0" EndPoint="0,1">
-                                    <GradientStop Color="#00070F1F" Offset="0" />
-                                    <GradientStop Color="{StaticResource NavyDarkestColor}" Offset="1" />
-                                </LinearGradientBrush>
-                            </Rectangle.Fill>
-                        </Rectangle>
 
-                        <StackPanel VerticalAlignment="Center" Margin="64,0,0,20" MaxWidth="560" HorizontalAlignment="Left">
-                            <StackPanel Orientation="Horizontal" Margin="0,0,0,10">
-                                <Border Padding="9,3" CornerRadius="999" Background="{StaticResource AccentGold}" Margin="0,0,8,0">
-                                    <TextBlock Text="HOT" FontSize="12" FontWeight="ExtraBold" Foreground="{StaticResource NavyDarkest}" />
-                                </Border>
-                                <ctl:AgeBadge Code="{Binding AgeRating}" VerticalAlignment="Center" />
+        <DataTemplate x:Key="HeroSlide">
+            <Grid Background="{StaticResource NavyDarkest}" ClipToBounds="True">
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="0.4*" />
+                    <ColumnDefinition Width="0.6*" />
+                </Grid.ColumnDefinitions>
+
+                <!-- Lớp màu: poster phóng to, làm mờ rồi phủ tối, để nửa trái mang tông màu của phim -->
+                <Border Grid.ColumnSpan="2" Background="{Binding Converter={StaticResource BackdropBrush}}" Margin="-80">
+                    <Border.Effect><BlurEffect Radius="70" KernelType="Gaussian" RenderingBias="Performance" /></Border.Effect>
+                    <Border.CacheMode><BitmapCache RenderAtScale="0.5" /></Border.CacheMode>
+                </Border>
+                <Rectangle Grid.ColumnSpan="2" Fill="#B3070F1F" />
+
+                <!-- Key art sắc nét chiếm phần phải, mép trái tan dần vào nền -->
+                <Border Grid.Column="1" Margin="-220,0,0,0" Background="{Binding Converter={StaticResource BackdropBrush}, ConverterParameter=Art}">
+                    <Border.OpacityMask>
+                        <LinearGradientBrush StartPoint="0,0.5" EndPoint="1,0.5">
+                            <GradientStop Color="#00000000" Offset="0" />
+                            <GradientStop Color="#99000000" Offset="0.22" />
+                            <GradientStop Color="#FF000000" Offset="0.45" />
+                        </LinearGradientBrush>
+                    </Border.OpacityMask>
+                </Border>
+
+                <!-- Phủ tối từ trái để chữ luôn dễ đọc -->
+                <Rectangle Grid.ColumnSpan="2">
+                    <Rectangle.Fill>
+                        <LinearGradientBrush StartPoint="0,0.5" EndPoint="1,0.5">
+                            <GradientStop Color="#CC070F1F" Offset="0" />
+                            <GradientStop Color="#80070F1F" Offset="0.38" />
+                            <GradientStop Color="#00070F1F" Offset="0.6" />
+                        </LinearGradientBrush>
+                    </Rectangle.Fill>
+                </Rectangle>
+                <!-- Mép trên tối nhẹ để tách khỏi header, mép dưới hòa vào nền trang -->
+                <Rectangle Grid.ColumnSpan="2" Height="90" VerticalAlignment="Top">
+                    <Rectangle.Fill>
+                        <LinearGradientBrush StartPoint="0,0" EndPoint="0,1">
+                            <GradientStop Color="#80070F1F" Offset="0" />
+                            <GradientStop Color="#00070F1F" Offset="1" />
+                        </LinearGradientBrush>
+                    </Rectangle.Fill>
+                </Rectangle>
+                <Rectangle Grid.ColumnSpan="2" Height="200" VerticalAlignment="Bottom">
+                    <Rectangle.Fill>
+                        <LinearGradientBrush StartPoint="0,0" EndPoint="0,1">
+                            <GradientStop Color="#00070F1F" Offset="0" />
+                            <GradientStop Color="#B3070F1F" Offset="0.6" />
+                            <GradientStop Color="{StaticResource NavyDarkestColor}" Offset="1" />
+                        </LinearGradientBrush>
+                    </Rectangle.Fill>
+                </Rectangle>
+
+                <!-- Thông tin phim -->
+                <StackPanel Grid.ColumnSpan="2" VerticalAlignment="Center" HorizontalAlignment="Left" Margin="64,0,0,20" MaxWidth="560">
+                    <StackPanel Orientation="Horizontal" Margin="0,0,0,16">
+                        <ctl:AgeBadge Code="{Binding AgeRating}" VerticalAlignment="Center" Margin="0,0,10,0" />
+                        <Border Padding="10,3" CornerRadius="999" BorderThickness="1" BorderBrush="{StaticResource AccentGold}" VerticalAlignment="Center"
+                                Visibility="{Binding IsHot, Converter={StaticResource BoolToVis}}">
+                            <TextBlock Text="Phim HOT" FontSize="12" FontWeight="SemiBold" Foreground="{StaticResource AccentGold}" />
+                        </Border>
+                    </StackPanel>
+
+                    <TextBlock Text="{Binding Title}" FontSize="56" FontWeight="ExtraBold" TextWrapping="Wrap" MaxHeight="128"
+                               TextTrimming="CharacterEllipsis" LineHeight="62" LineStackingStrategy="BlockLineHeight">
+                        <TextBlock.Effect><DropShadowEffect BlurRadius="24" ShadowDepth="0" Opacity="0.6" /></TextBlock.Effect>
+                    </TextBlock>
+
+                    <!-- Hàng sao + điểm -->
+                    <StackPanel Orientation="Horizontal" Margin="0,16,0,0" Visibility="{Binding HasRating, Converter={StaticResource BoolToVis}}">
+                        <Grid VerticalAlignment="Center">
+                            <ContentPresenter ContentTemplate="{StaticResource StarRow}" Tag="#40FFFFFF" />
+                            <Border HorizontalAlignment="Left" ClipToBounds="True"
+                                    Width="{Binding Rating, Converter={StaticResource RatingWidth}, ConverterParameter=106}">
+                                <ContentPresenter ContentTemplate="{StaticResource StarRow}" Tag="{StaticResource AccentGold}" HorizontalAlignment="Left" />
+                            </Border>
+                        </Grid>
+                        <TextBlock Margin="12,0,0,0" VerticalAlignment="Center" FontSize="15">
+                            <Run Text="{Binding RatingText, Mode=OneWay}" FontWeight="Bold" /><Run Text="/10" Foreground="{StaticResource TextMuted}" />
+                        </TextBlock>
+                    </StackPanel>
+
+                    <TextBlock Style="{StaticResource TextSecondaryBody}" FontSize="15" Margin="0,10,0,0">
+                        <Run Text="{Binding GenresText, Mode=OneWay}" /><Run Text="   ·   " Foreground="{StaticResource TextMuted}" /><Run Text="{Binding DurationText, Mode=OneWay}" />
+                    </TextBlock>
+
+                    <TextBlock Text="{Binding Description}" Margin="0,16,0,0" Style="{StaticResource TextBody}" Foreground="{StaticResource TextSecondary}"
+                               LineHeight="24" LineStackingStrategy="BlockLineHeight" MaxHeight="72" TextTrimming="WordEllipsis" />
+
+                    <StackPanel Orientation="Horizontal" Margin="0,30,0,0">
+                        <Button Style="{StaticResource CtaButton}" Margin="0,0,12,0"
+                                Command="{Binding DataContext.BookMovieCommand, ElementName=Root}" CommandParameter="{Binding}">
+                            <StackPanel Orientation="Horizontal">
+                                <Path Data="{StaticResource IconTicket}" Fill="{StaticResource TextPrimary}" Width="16" Height="16" Stretch="Uniform" Margin="0,0,8,0" />
+                                <TextBlock Text="Đặt vé ngay" />
                             </StackPanel>
-                            <TextBlock Text="{Binding Title}" FontSize="44" FontWeight="ExtraBold" TextWrapping="Wrap" />
-                            <TextBlock Margin="0,8,0,0" Style="{StaticResource TextSecondaryBody}">
-                                <Run Text="{Binding GenresText, Mode=OneWay}" /><Run Text="  ·  " /><Run Text="{Binding DurationText, Mode=OneWay}" /><Run Text="  ·  Đánh giá " /><Run Text="{Binding RatingText, Mode=OneWay}" />
-                            </TextBlock>
-                            <TextBlock Text="{Binding Description}" Margin="0,12,0,0" Style="{StaticResource TextBody}" MaxHeight="44" TextTrimming="CharacterEllipsis" />
-                            <StackPanel Orientation="Horizontal" Margin="0,22,0,0">
-                                <Button Content="Đặt vé ngay" Style="{StaticResource CtaButton}" Margin="0,0,12,0"
-                                        Command="{Binding DataContext.BookMovieCommand, ElementName=Root}" CommandParameter="{Binding}" />
-                                <Button Style="{StaticResource SecondaryButton}" Padding="22,13"
-                                        Command="{Binding DataContext.WatchTrailerCommand, ElementName=Root}" CommandParameter="{Binding}">
-                                    <StackPanel Orientation="Horizontal">
-                                        <Path Data="{StaticResource IconPlay}" Fill="{StaticResource TextPrimary}" Width="16" Height="16" Stretch="Uniform" Margin="0,0,8,0" />
-                                        <TextBlock Text="Xem trailer" />
-                                    </StackPanel>
-                                </Button>
+                        </Button>
+                        <Button Style="{StaticResource SecondaryButton}" Padding="22,13" Background="#26000000"
+                                Command="{Binding DataContext.WatchTrailerCommand, ElementName=Root}" CommandParameter="{Binding}">
+                            <StackPanel Orientation="Horizontal">
+                                <Path Data="{StaticResource IconPlay}" Fill="{StaticResource TextPrimary}" Width="16" Height="16" Stretch="Uniform" Margin="0,0,8,0" />
+                                <TextBlock Text="Xem trailer" />
                             </StackPanel>
-                        </StackPanel>
-                    </Grid>
-                </DataTemplate>
+                        </Button>
+                        <Button Style="{StaticResource SecondaryButton}" Padding="18,13" Margin="12,0,0,0" Background="#26000000"
+                                Content="Chi tiết" ToolTip="Xem chi tiết phim"
+                                Command="{Binding DataContext.OpenMovieCommand, ElementName=Root}" CommandParameter="{Binding}" />
+                    </StackPanel>
+                </StackPanel>
+            </Grid>
+        </DataTemplate>
     </UserControl.Resources>
 
     <Grid>
@@ -77,7 +165,7 @@
         <Grid x:Name="Stage" Background="Transparent" ClipToBounds="True"
               PreviewMouseLeftButtonDown="OnPointerDown" PreviewMouseMove="OnPointerMove"
               PreviewMouseLeftButtonUp="OnPointerUp" LostMouseCapture="OnLostCapture">
-            <ContentControl Content="{Binding CurrentHero}" ContentTemplate="{StaticResource HeroSlide}"
+            <ContentControl x:Name="CurrentSlide" Content="{Binding CurrentHero}" ContentTemplate="{StaticResource HeroSlide}"
                             Visibility="{Binding Content, RelativeSource={RelativeSource Self}, Converter={StaticResource NullToCollapsed}}"
                             HorizontalContentAlignment="Stretch" VerticalContentAlignment="Stretch">
                 <ContentControl.RenderTransform><TranslateTransform x:Name="CurrentSlideOffset" /></ContentControl.RenderTransform>
@@ -89,8 +177,8 @@
             </ContentControl>
         </Grid>
 
-        <!-- Chấm điều hướng -->
-        <ItemsControl ItemsSource="{Binding HeroDots}" HorizontalAlignment="Center" VerticalAlignment="Bottom" Margin="0,0,0,18">
+        <!-- Thanh điều hướng, thẳng hàng với lề trái của chữ -->
+        <ItemsControl ItemsSource="{Binding HeroDots}" HorizontalAlignment="Left" VerticalAlignment="Bottom" Margin="61,0,0,22">
             <ItemsControl.ItemsPanel><ItemsPanelTemplate><StackPanel Orientation="Horizontal" /></ItemsPanelTemplate></ItemsControl.ItemsPanel>
             <ItemsControl.ItemTemplate>
                 <DataTemplate>

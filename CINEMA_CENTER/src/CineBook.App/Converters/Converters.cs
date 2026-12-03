@@ -158,7 +158,9 @@ public class BackdropBrushConverter : IValueConverter
     public object Convert(object value, Type t, object p, CultureInfo c)
     {
         if (value is not Movie movie) return Brushes.Transparent;
-        return PosterBrushConverter.TryCreatePosterBrush(movie.PosterUrl, 768, useAsBackdrop: true)
+        // ConverterParameter="Art": ảnh nét cỡ lớn cho key art của hero; mặc định: bản nhỏ để làm nền mờ.
+        int width = p as string == "Art" ? 1280 : 768;
+        return PosterBrushConverter.TryCreatePosterBrush(movie.PosterUrl, width, useAsBackdrop: true)
             ?? PosterBrushConverter.Gradient(movie.PlaceholderColorHex, new Point(0, 0), new Point(1, 0.8));
     }
     public object ConvertBack(object value, Type t, object p, CultureInfo c) => throw new NotSupportedException();
