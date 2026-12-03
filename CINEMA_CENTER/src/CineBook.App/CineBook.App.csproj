@@ -16,6 +16,7 @@
     <Resource Include="Assets\Brands\*.png" />
     <!-- Be Vietnam Pro (SIL Open Font License 1.1) -->
     <Resource Include="Assets\Fonts\*.ttf" />
+    <None Remove="poster\arnie.jpg" />
     <None Remove="poster\Call From The Deep.jpg" />
     <None Remove="poster\City of Shadows.jpg" />
     <None Remove="poster\conan-ultra.jpg" />
@@ -44,6 +45,7 @@
 
   <ItemGroup>
     <Resource Include="Assets\CineBook.ico" />
+    <Resource Include="poster\arnie.jpg" />
     <Resource Include="poster\BC3T.jpg" />
     <Resource Include="poster\Call From The Deep.jpg" />
     <Resource Include="poster\City of Shadows - Copy.jpg" />
