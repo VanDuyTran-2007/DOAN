@@ -244,12 +244,12 @@ public sealed class ApiBookingService(HttpClient http, IAuthService auth) : IBoo
         return booking;
     }
 
-    public async Task<Booking?> GetBookingAsync(string bookingId, CancellationToken ct = default)
+    public async Task<Booking> GetBookingAsync(string bookingId, CancellationToken ct = default)
     {
         var id = Uri.EscapeDataString(bookingId);
         var res = await http.GetAsync($"api/bookings/{id}", ct);
-        if (!res.IsSuccessStatusCode) return null;
-        return await res.Content.ReadFromJsonAsync<Booking>(ApiJson.Options, ct);
+        res.EnsureSuccessStatusCode();
+        return (await res.Content.ReadFromJsonAsync<Booking>(ApiJson.Options, ct))!;
     }
 
     public async Task<DemoCheckoutLink> CreateDemoCheckoutAsync(string bookingId, CancellationToken ct = default)

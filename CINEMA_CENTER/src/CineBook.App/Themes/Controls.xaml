@@ -23,12 +23,12 @@
         <Setter Property="VerticalContentAlignment" Value="Center" />
     </Style>
 
-    <!-- Nút chính (Burgundy) -->
+    <!-- Nút chính (đỏ đặc) -->
     <Style x:Key="PrimaryButton" TargetType="Button" BasedOn="{StaticResource ButtonBase}">
         <Setter Property="Template">
             <Setter.Value>
                 <ControlTemplate TargetType="Button">
-                    <Border x:Name="Bd" CornerRadius="6" Padding="{TemplateBinding Padding}" BorderThickness="0">
+                    <Border x:Name="Bd" CornerRadius="10" Padding="{TemplateBinding Padding}" BorderThickness="0">
                         <Border.Background>
                             <SolidColorBrush Color="{StaticResource BurgundyColor}" />
                         </Border.Background>
@@ -53,42 +53,26 @@
                         </VisualStateManager.VisualStateGroups>
                     </Border>
                     <ControlTemplate.Triggers>
-                        <Trigger Property="IsKeyboardFocused" Value="True"><Setter TargetName="Bd" Property="BorderBrush" Value="{StaticResource AccentGold}" /><Setter TargetName="Bd" Property="BorderThickness" Value="2" /></Trigger>
+                        <Trigger Property="IsKeyboardFocused" Value="True"><Setter TargetName="Bd" Property="BorderBrush" Value="{StaticResource FocusRing}" /><Setter TargetName="Bd" Property="BorderThickness" Value="2" /></Trigger>
                     </ControlTemplate.Triggers>
                 </ControlTemplate>
             </Setter.Value>
         </Setter>
     </Style>
 
-    <!-- Nút CTA lớn dùng gradient thương hiệu -->
-    <Style x:Key="CtaButton" TargetType="Button" BasedOn="{StaticResource ButtonBase}">
+    <!-- Nút CTA lớn: cùng kiểu với nút chính, chỉ to hơn -->
+    <Style x:Key="CtaButton" TargetType="Button" BasedOn="{StaticResource PrimaryButton}">
         <Setter Property="Padding" Value="28,14" />
         <Setter Property="MinHeight" Value="48" />
         <Setter Property="FontSize" Value="15" />
-        <Setter Property="Template">
-            <Setter.Value>
-                <ControlTemplate TargetType="Button">
-                    <Border x:Name="Bd" CornerRadius="8" Padding="{TemplateBinding Padding}" Background="{StaticResource BrandGradient}"
-                            BorderBrush="{StaticResource BurgundyHover}" BorderThickness="1">
-                        <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center" />
-                    </Border>
-                    <ControlTemplate.Triggers>
-                        <Trigger Property="IsKeyboardFocused" Value="True"><Setter TargetName="Bd" Property="BorderBrush" Value="{StaticResource AccentGold}" /><Setter TargetName="Bd" Property="BorderThickness" Value="2" /></Trigger>
-                        <Trigger Property="IsMouseOver" Value="True"><Setter TargetName="Bd" Property="Opacity" Value="0.88" /></Trigger>
-                        <Trigger Property="IsPressed" Value="True"><Setter TargetName="Bd" Property="Opacity" Value="0.7" /></Trigger>
-                        <Trigger Property="IsEnabled" Value="False"><Setter TargetName="Bd" Property="Opacity" Value="0.4" /></Trigger>
-                    </ControlTemplate.Triggers>
-                </ControlTemplate>
-            </Setter.Value>
-        </Setter>
     </Style>
 
-    <!-- Nút phụ: viền navy -->
+    <!-- Nút phụ: viền xám -->
     <Style x:Key="SecondaryButton" TargetType="Button" BasedOn="{StaticResource ButtonBase}">
         <Setter Property="Template">
             <Setter.Value>
                 <ControlTemplate TargetType="Button">
-                    <Border x:Name="Bd" CornerRadius="6" Padding="{TemplateBinding Padding}" BorderThickness="1"
+                    <Border x:Name="Bd" CornerRadius="10" Padding="{TemplateBinding Padding}" BorderThickness="1"
                             BorderBrush="{StaticResource NavyBorder}">
                         <Border.Background>
                             <SolidColorBrush Color="Transparent" />
@@ -111,7 +95,7 @@
                         </VisualStateManager.VisualStateGroups>
                     </Border>
                     <ControlTemplate.Triggers>
-                        <Trigger Property="IsKeyboardFocused" Value="True"><Setter TargetName="Bd" Property="BorderBrush" Value="{StaticResource AccentGold}" /><Setter TargetName="Bd" Property="BorderThickness" Value="2" /></Trigger>
+                        <Trigger Property="IsKeyboardFocused" Value="True"><Setter TargetName="Bd" Property="BorderBrush" Value="{StaticResource FocusRing}" /><Setter TargetName="Bd" Property="BorderThickness" Value="2" /></Trigger>
                     </ControlTemplate.Triggers>
                 </ControlTemplate>
             </Setter.Value>
@@ -124,7 +108,7 @@
         <Setter Property="Template">
             <Setter.Value>
                 <ControlTemplate TargetType="Button">
-                    <Border x:Name="Bd" CornerRadius="6" Padding="{TemplateBinding Padding}">
+                    <Border x:Name="Bd" CornerRadius="10" Padding="{TemplateBinding Padding}">
                         <Border.Background>
                             <SolidColorBrush Color="Transparent" />
                         </Border.Background>
@@ -146,7 +130,7 @@
                         </VisualStateManager.VisualStateGroups>
                     </Border>
                     <ControlTemplate.Triggers>
-                        <Trigger Property="IsKeyboardFocused" Value="True"><Setter TargetName="Bd" Property="BorderBrush" Value="{StaticResource AccentGold}" /><Setter TargetName="Bd" Property="BorderThickness" Value="2" /></Trigger>
+                        <Trigger Property="IsKeyboardFocused" Value="True"><Setter TargetName="Bd" Property="BorderBrush" Value="{StaticResource FocusRing}" /><Setter TargetName="Bd" Property="BorderThickness" Value="2" /></Trigger>
                     </ControlTemplate.Triggers>
                 </ControlTemplate>
             </Setter.Value>
@@ -194,7 +178,7 @@
                         <ScrollViewer x:Name="PART_ContentHost" Margin="{TemplateBinding Padding}" VerticalAlignment="Center" />
                     </Border>
                     <ControlTemplate.Triggers>
-                        <Trigger Property="IsKeyboardFocused" Value="True"><Setter TargetName="Bd" Property="BorderBrush" Value="{StaticResource AccentGold}" /></Trigger>
+                        <Trigger Property="IsKeyboardFocused" Value="True"><Setter TargetName="Bd" Property="BorderBrush" Value="{StaticResource FocusRing}" /></Trigger>
                         <Trigger Property="IsMouseOver" Value="True"><Setter TargetName="Bd" Property="BorderBrush" Value="{StaticResource TextMuted}" /></Trigger>
                         <MultiTrigger>
                             <MultiTrigger.Conditions>
@@ -228,7 +212,7 @@
                         <ScrollViewer x:Name="PART_ContentHost" Margin="{TemplateBinding Padding}" VerticalAlignment="Center" />
                     </Border>
                     <ControlTemplate.Triggers>
-                        <Trigger Property="IsKeyboardFocused" Value="True"><Setter TargetName="Bd" Property="BorderBrush" Value="{StaticResource AccentGold}" /></Trigger>
+                        <Trigger Property="IsKeyboardFocused" Value="True"><Setter TargetName="Bd" Property="BorderBrush" Value="{StaticResource FocusRing}" /></Trigger>
                         <Trigger Property="IsMouseOver" Value="True"><Setter TargetName="Bd" Property="BorderBrush" Value="{StaticResource TextMuted}" /></Trigger>
                         <MultiTrigger>
                             <MultiTrigger.Conditions>
@@ -285,7 +269,7 @@
         <Setter Property="Template">
             <Setter.Value>
                 <ControlTemplate TargetType="ToggleButton">
-                    <Border x:Name="Bd" CornerRadius="999" BorderThickness="1" BorderBrush="{StaticResource NavyBorder}"
+                    <Border x:Name="Bd" CornerRadius="10" BorderThickness="1" BorderBrush="{StaticResource NavyBorder}"
                             Background="Transparent" Padding="{TemplateBinding Padding}">
                         <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center" />
                     </Border>
@@ -451,7 +435,7 @@
         </Setter>
     </Style>
 
-    <!-- ============ TABCONTROL (tab dạng text + gạch chân burgundy) ============ -->
+    <!-- ============ TABCONTROL (tab dạng text + gạch chân đỏ) ============ -->
     <Style TargetType="TabItem">
         <Setter Property="FontFamily" Value="{StaticResource AppFont}" />
         <Setter Property="FontSize" Value="15" />
@@ -501,6 +485,43 @@
         <Setter Property="CornerRadius" Value="8" />
     </Style>
 
+    <!-- Bộ lọc dạng chip cho danh sách chọn một: giữ nguyên ItemsSource + SelectedItem, dùng được phím mũi tên -->
+    <Style x:Key="ChipListItem" TargetType="ListBoxItem">
+        <Setter Property="AutomationProperties.Name" Value="{Binding Label}" />
+        <Setter Property="Foreground" Value="{StaticResource TextSecondary}" />
+        <Setter Property="Cursor" Value="Hand" />
+        <Setter Property="FocusVisualStyle" Value="{x:Null}" />
+        <Setter Property="Template">
+            <Setter.Value>
+                <ControlTemplate TargetType="ListBoxItem">
+                    <Border x:Name="Bd" CornerRadius="10" BorderThickness="1" BorderBrush="{StaticResource NavyBorder}" Background="Transparent" Padding="14,7" Margin="0,0,8,8">
+                        <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center" />
+                    </Border>
+                    <ControlTemplate.Triggers>
+                        <Trigger Property="IsMouseOver" Value="True"><Setter TargetName="Bd" Property="Background" Value="{StaticResource NavySurface}" /></Trigger>
+                        <Trigger Property="IsSelected" Value="True">
+                            <Setter TargetName="Bd" Property="Background" Value="{StaticResource Burgundy}" />
+                            <Setter TargetName="Bd" Property="BorderBrush" Value="{StaticResource BurgundyHover}" />
+                            <Setter Property="Foreground" Value="{StaticResource TextPrimary}" />
+                        </Trigger>
+                        <Trigger Property="IsKeyboardFocused" Value="True"><Setter TargetName="Bd" Property="BorderBrush" Value="{StaticResource FocusRing}" /></Trigger>
+                    </ControlTemplate.Triggers>
+                </ControlTemplate>
+            </Setter.Value>
+        </Setter>
+    </Style>
+    <Style x:Key="ChipList" TargetType="ListBox">
+        <Setter Property="IsTabStop" Value="False" />
+        <Setter Property="DisplayMemberPath" Value="Label" />
+        <Setter Property="ItemContainerStyle" Value="{StaticResource ChipListItem}" />
+        <Setter Property="ItemsPanel">
+            <Setter.Value><ItemsPanelTemplate><WrapPanel IsItemsHost="True" /></ItemsPanelTemplate></Setter.Value>
+        </Setter>
+        <Setter Property="Template">
+            <Setter.Value><ControlTemplate TargetType="ListBox"><ItemsPresenter /></ControlTemplate></Setter.Value>
+        </Setter>
+    </Style>
+
     <!-- Chip lọc dạng RadioButton (chọn 1 trong nhóm) -->
     <Style x:Key="ChipRadio" TargetType="RadioButton">
         <Setter Property="FontFamily" Value="{StaticResource AppFont}" />
@@ -513,7 +534,7 @@
         <Setter Property="Template">
             <Setter.Value>
                 <ControlTemplate TargetType="RadioButton">
-                    <Border x:Name="Bd" CornerRadius="999" BorderThickness="1" BorderBrush="{StaticResource NavyBorder}" Background="Transparent" Padding="{TemplateBinding Padding}">
+                    <Border x:Name="Bd" CornerRadius="10" BorderThickness="1" BorderBrush="{StaticResource NavyBorder}" Background="Transparent" Padding="{TemplateBinding Padding}">
                         <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center" />
                     </Border>
                     <ControlTemplate.Triggers>

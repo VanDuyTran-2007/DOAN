@@ -27,36 +27,30 @@ public partial class HeaderViewModel : ObservableObject
 
         _auth.AuthStateChanged += (_, _) => { OnPropertyChanged(nameof(IsSignedIn)); OnPropertyChanged(nameof(CurrentUser)); };
         _nav.Navigated += OnNavigated;
-        _ = LoadGenresAsync(movies);
     }
 
     public AppState State { get; }
     public IReadOnlyList<GeoLocation> Cities { get; }
-    public ObservableCollection<string> Genres { get; } = [];
     public ObservableCollection<Movie> SearchResults { get; } = [];
 
     public bool IsSignedIn => _auth.CurrentUser is not null;
     public User? CurrentUser => _auth.CurrentUser;
 
-    /// <summary>Khoá mục menu đang active: Booking | Cinemas | Categories | Movies | "" (trang chủ).</summary>
+    /// <summary>Khoá mục menu đang active: Movies | Cinemas | Tickets | "" (các trang khác).</summary>
     [ObservableProperty] private string _activeMenu = "";
     [ObservableProperty] private string _searchText = "";
     [ObservableProperty] private bool _isSearchOpen;
-    [ObservableProperty] private bool _isCategoryOpen;
     [ObservableProperty] private bool _isUserMenuOpen;
-
-    private async Task LoadGenresAsync(IMovieService movies)
-    {
-        try { foreach (var g in await movies.GetGenresAsync()) Genres.Add(g); }
-        catch { /* Danh mục không tải được: dropdown rỗng, không chặn app */ }
-    }
 
     private void OnNavigated(object? sender, EventArgs e)
     {
-        // Rời các trang thuộc menu thì bỏ gạch chân.
-        if (_nav.Current is HomeViewModel or MovieDetailViewModel or AuthViewModel or BookingViewModel or MyTicketsViewModel or AccountViewModel)
-            ActiveMenu = "";
-        else if (_nav.Current is CinemasViewModel) ActiveMenu = "Cinemas";
+        ActiveMenu = _nav.Current switch
+        {
+            CategoriesViewModel => "Movies",
+            CinemasViewModel => "Cinemas",
+            MyTicketsViewModel => "Tickets",
+            _ => ""
+        };
     }
 
     // ---- Tìm kiếm có debounce 300ms ----
@@ -89,22 +83,11 @@ public partial class HeaderViewModel : ObservableObject
     }
 
     // ---- Điều hướng ----
-    [RelayCommand] private void GoHome() { ActiveMenu = ""; _nav.NavigateTo<HomeViewModel>(); }
-    [RelayCommand] private void GoBooking() { ActiveMenu = "Booking"; _nav.NavigateTo<CategoriesViewModel>(new CategoriesArgs(null, MovieStatus.NowShowing)); }
-    [RelayCommand] private void GoCinemas() { ActiveMenu = "Cinemas"; _nav.NavigateTo<CinemasViewModel>(new CinemasArgs()); }
-    [RelayCommand] private void GoMovies() { ActiveMenu = "Movies"; _nav.NavigateTo<CategoriesViewModel>(new CategoriesArgs()); }
-    [RelayCommand] private void ToggleCategory() => IsCategoryOpen = !IsCategoryOpen;
-
-    [RelayCommand]
-    private void GoGenre(string genre)
-    {
-        IsCategoryOpen = false;
-        ActiveMenu = "Categories";
-        _nav.NavigateTo<CategoriesViewModel>(new CategoriesArgs(genre));
-    }
+    [RelayCommand] private void GoHome() => _nav.NavigateTo<HomeViewModel>();
+    [RelayCommand] private void GoCinemas() => _nav.NavigateTo<CinemasViewModel>(new CinemasArgs());
+    [RelayCommand] private void GoMovies() => _nav.NavigateTo<CategoriesViewModel>(new CategoriesArgs());
 
     [RelayCommand] private void SignIn() => _nav.NavigateTo<AuthViewModel>(AuthTab.SignIn);
-    [RelayCommand] private void SignUp() => _nav.NavigateTo<AuthViewModel>(AuthTab.SignUp);
     [RelayCommand] private void ToggleUserMenu() => IsUserMenuOpen = !IsUserMenuOpen;
 
     [RelayCommand]

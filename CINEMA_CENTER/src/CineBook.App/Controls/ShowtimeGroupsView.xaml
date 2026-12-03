@@ -3,6 +3,38 @@
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              xmlns:ctl="clr-namespace:CineBook.Controls">
     <!-- Các nhóm giờ chiếu theo định dạng: "2D Phụ đề" → [10:30] [13:00] ... ; bấm giờ → BookCommand(Showtime) -->
+    <UserControl.Resources>
+        <Style x:Key="TimeChip" TargetType="Button" BasedOn="{StaticResource ButtonBase}">
+            <Setter Property="Background" Value="Transparent" />
+            <Setter Property="BorderBrush" Value="{StaticResource NavyBorder}" />
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="Button">
+                        <Border x:Name="Bd" CornerRadius="10" BorderThickness="1" Padding="{TemplateBinding Padding}"
+                                Background="{TemplateBinding Background}" BorderBrush="{TemplateBinding BorderBrush}">
+                            <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center" />
+                        </Border>
+                        <ControlTemplate.Triggers>
+                            <Trigger Property="IsMouseOver" Value="True"><Setter TargetName="Bd" Property="BorderBrush" Value="{StaticResource TextSecondary}" /></Trigger>
+                            <Trigger Property="IsKeyboardFocused" Value="True"><Setter TargetName="Bd" Property="BorderBrush" Value="{StaticResource FocusRing}" /><Setter TargetName="Bd" Property="BorderThickness" Value="2" /></Trigger>
+                        </ControlTemplate.Triggers>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+            <Style.Triggers>
+                <DataTrigger Value="True">
+                    <DataTrigger.Binding>
+                        <MultiBinding Converter="{StaticResource ShowtimeSelected}">
+                            <Binding Path="Id" />
+                            <Binding Path="SelectedShowtime" RelativeSource="{RelativeSource AncestorType=ctl:ShowtimeGroupsView}" />
+                        </MultiBinding>
+                    </DataTrigger.Binding>
+                    <Setter Property="Background" Value="{StaticResource Burgundy}" />
+                    <Setter Property="BorderBrush" Value="{StaticResource Burgundy}" />
+                </DataTrigger>
+            </Style.Triggers>
+        </Style>
+    </UserControl.Resources>
     <ItemsControl ItemsSource="{Binding Groups, RelativeSource={RelativeSource AncestorType=ctl:ShowtimeGroupsView}}">
         <ItemsControl.ItemTemplate>
             <DataTemplate>
@@ -12,7 +44,7 @@
                         <ItemsControl.ItemsPanel><ItemsPanelTemplate><WrapPanel /></ItemsPanelTemplate></ItemsControl.ItemsPanel>
                         <ItemsControl.ItemTemplate>
                             <DataTemplate>
-                                <Button Content="{Binding TimeText}" Style="{StaticResource SecondaryButton}" Padding="16,7" Margin="0,0,8,8"
+                                <Button Content="{Binding TimeText}" Style="{StaticResource TimeChip}" Padding="16,7" Margin="0,0,8,8"
                                         Command="{Binding BookCommand, RelativeSource={RelativeSource AncestorType=ctl:ShowtimeGroupsView}}"
                                         CommandParameter="{Binding}" />
                             </DataTemplate>

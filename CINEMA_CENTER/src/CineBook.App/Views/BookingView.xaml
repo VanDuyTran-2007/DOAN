@@ -30,10 +30,11 @@
         <Grid.RowDefinitions>
             <RowDefinition Height="Auto" />
             <RowDefinition Height="*" />
+            <RowDefinition Height="Auto" />
         </Grid.RowDefinitions>
 
         <!-- Lỗi tải suất chiếu -->
-        <StackPanel Grid.RowSpan="2" HorizontalAlignment="Center" VerticalAlignment="Center" Visibility="{Binding LoadError, Converter={StaticResource NullToCollapsed}}">
+        <StackPanel Grid.RowSpan="3" HorizontalAlignment="Center" VerticalAlignment="Center" Visibility="{Binding LoadError, Converter={StaticResource NullToCollapsed}}">
             <TextBlock Text="Không mở được suất chiếu" Style="{StaticResource TextH2}" HorizontalAlignment="Center" />
             <TextBlock Text="{Binding LoadError}" Style="{StaticResource TextError}" HorizontalAlignment="Center" Margin="0,6,0,14" />
             <Button Content="Quay lại" Style="{StaticResource PrimaryButton}" Command="{Binding CloseToMovieCommand}" HorizontalAlignment="Center" />
@@ -45,7 +46,7 @@
             <ctl:BookingStepper />
         </Border>
 
-        <Grid Grid.Row="1" Margin="32,20,32,24" Visibility="{Binding LoadError, Converter={StaticResource NullToVisible}}">
+        <Grid Grid.Row="1" Margin="32,20,32,16" Visibility="{Binding LoadError, Converter={StaticResource NullToVisible}}">
             <Grid.ColumnDefinitions>
                 <ColumnDefinition Width="*" />
                 <ColumnDefinition Width="24" />
@@ -63,9 +64,7 @@
                         </Style.Triggers>
                     </Style>
                 </Grid.Style>
-                <Grid.RowDefinitions><RowDefinition Height="*" /><RowDefinition Height="Auto" /></Grid.RowDefinitions>
-
-                <ContentControl Grid.Row="0" Content="{Binding}" HorizontalContentAlignment="Stretch" VerticalContentAlignment="Stretch">
+                <ContentControl Content="{Binding}" HorizontalContentAlignment="Stretch" VerticalContentAlignment="Stretch">
                     <ContentControl.Style>
                         <Style TargetType="ContentControl">
                             <Setter Property="ContentTemplate" Value="{StaticResource ShowtimeStep}" />
@@ -87,24 +86,11 @@
                     </ContentControl.Style>
                 </ContentControl>
 
-                <!-- Nút Quay lại / Tiếp tục (ẩn ở bước ⑤) -->
-                <Grid Grid.Row="1" Margin="0,16,0,0">
-                    <Grid.Style>
-                        <Style TargetType="Grid">
-                            <Style.Triggers>
-                                <DataTrigger Binding="{Binding CurrentStep}" Value="5"><Setter Property="Visibility" Value="Collapsed" /></DataTrigger>
-                            </Style.Triggers>
-                        </Style>
-                    </Grid.Style>
-                    <Button Content="← Quay lại" Style="{StaticResource SecondaryButton}" HorizontalAlignment="Left" Padding="22,12"
-                            Command="{Binding BackCommand}" IsEnabled="{Binding CanGoBack}" />
-                    <Button Content="{Binding NextText}" Style="{StaticResource CtaButton}" HorizontalAlignment="Right"
-                            Command="{Binding NextCommand}" IsEnabled="{Binding CanGoNext}" />
-                </Grid>
             </Grid>
 
             <!-- Tóm tắt đơn (bước ① - ④) hoặc vé (bước ⑤) -->
-            <ctl:BookingSummary Grid.Column="2" VerticalAlignment="Top">
+            <ScrollViewer Grid.Column="2" VerticalScrollBarVisibility="Auto">
+            <ctl:BookingSummary VerticalAlignment="Top">
                 <ctl:BookingSummary.Style>
                     <Style TargetType="ctl:BookingSummary">
                         <Style.Triggers>
@@ -113,11 +99,52 @@
                     </Style>
                 </ctl:BookingSummary.Style>
             </ctl:BookingSummary>
+            </ScrollViewer>
 
         </Grid>
 
+        <!-- Thanh tổng tiền + nút, luôn bám đáy cửa sổ ở bước ① - ④ -->
+        <Grid Grid.Row="2" Visibility="{Binding LoadError, Converter={StaticResource NullToVisible}}">
+            <Border Background="{StaticResource NavySurface}" BorderBrush="{StaticResource NavyBorder}" BorderThickness="0,1,0,0" Padding="32,12">
+                <Border.Style>
+                    <Style TargetType="Border">
+                        <Style.Triggers>
+                            <DataTrigger Binding="{Binding CurrentStep}" Value="5"><Setter Property="Visibility" Value="Collapsed" /></DataTrigger>
+                        </Style.Triggers>
+                    </Style>
+                </Border.Style>
+                <DockPanel>
+                    <Button DockPanel.Dock="Left" Content="← Quay lại" Style="{StaticResource SecondaryButton}" Padding="22,12" VerticalAlignment="Center"
+                            Command="{Binding BackCommand}" IsEnabled="{Binding CanGoBack}" />
+                    <Button DockPanel.Dock="Right" Content="{Binding NextText}" Style="{StaticResource CtaButton}" VerticalAlignment="Center" MinWidth="220"
+                            Command="{Binding NextCommand}" IsEnabled="{Binding CanGoNext}" />
+                    <StackPanel DockPanel.Dock="Right" Margin="24,0" VerticalAlignment="Center">
+                        <TextBlock Text="Tổng cộng" Style="{StaticResource TextCaption}" HorizontalAlignment="Right" />
+                        <TextBlock Text="{Binding GrandTotal, Converter={StaticResource Money}}" FontSize="22" FontWeight="Bold" HorizontalAlignment="Right" />
+                    </StackPanel>
+                    <StackPanel DockPanel.Dock="Right" VerticalAlignment="Center" Visibility="{Binding IsHolding, Converter={StaticResource BoolToVis}}">
+                        <TextBlock Text="Giữ ghế còn" Style="{StaticResource TextCaption}" HorizontalAlignment="Right" />
+                        <TextBlock Text="{Binding CountdownText}" FontSize="22" FontWeight="Bold" HorizontalAlignment="Right" />
+                    </StackPanel>
+                    <StackPanel Margin="24,0" VerticalAlignment="Center">
+                        <TextBlock Text="{Binding Movie.Title}" FontWeight="SemiBold" TextTrimming="CharacterEllipsis" />
+                        <TextBlock TextTrimming="CharacterEllipsis">
+                            <TextBlock.Style>
+                                <Style TargetType="TextBlock" BasedOn="{StaticResource TextCaption}">
+                                    <Setter Property="Text" Value="{Binding SelectedSeatsText, StringFormat='Ghế {0}'}" />
+                                    <Style.Triggers>
+                                        <DataTrigger Binding="{Binding HasSelectedSeats}" Value="False"><Setter Property="Text" Value="Chưa chọn ghế" /></DataTrigger>
+                                    </Style.Triggers>
+                                </Style>
+                            </TextBlock.Style>
+                        </TextBlock>
+                    </StackPanel>
+                </DockPanel>
+            </Border>
+        </Grid>
+
         <!-- Dialog hết thời gian giữ ghế -->
-        <Grid Grid.RowSpan="2" Background="{StaticResource ScrimBrush}" Visibility="{Binding IsExpiredDialogOpen, Converter={StaticResource BoolToVis}}">
+        <Grid Grid.RowSpan="3" Background="{StaticResource ScrimBrush}" Visibility="{Binding IsExpiredDialogOpen, Converter={StaticResource BoolToVis}}">
             <Border Width="420" Padding="28" CornerRadius="12" Background="{StaticResource NavySurface}" BorderBrush="{StaticResource NavyBorder}" BorderThickness="1"
                     HorizontalAlignment="Center" VerticalAlignment="Center">
                 <StackPanel>

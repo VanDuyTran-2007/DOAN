@@ -30,6 +30,10 @@ public class Cinema
     public Brand? Brand { get; set; }
 
     public string DistanceText => DistanceKm is null ? "" : $"{DistanceKm:0.0} km";
+
+    /// <summary>Địa chỉ một dòng: chỉ ghép thêm quận/thành phố khi địa chỉ chưa có.</summary>
+    public string AddressLine => string.Join(", ", new[] { Address, District, City }
+        .Where((part, i) => !string.IsNullOrWhiteSpace(part) && (i == 0 || !Address.Contains(part, StringComparison.OrdinalIgnoreCase))));
 }
 
 // NOTE-DB: bảng Movies(Id PK, Title, ...); bảng MovieGenres(MovieId, Genre) hoặc Genres + bảng nối nhiều-nhiều.
@@ -81,6 +85,7 @@ public class Showtime
 
     public string TimeText => StartTime.ToString("HH:mm");
     public string FormatText => $"{Labels.Format(Format)} {Labels.Language(Language)}";
+    public string FormatShortText => Labels.Format(Format);
 }
 
 // NOTE-DB: bảng Seats unique (AuditoriumId, Row, Number).

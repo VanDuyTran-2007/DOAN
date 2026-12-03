@@ -3,26 +3,37 @@
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              xmlns:ctl="clr-namespace:CineBook.Controls">
     <!-- DataContext = MyTicketsViewModel -->
-    <ScrollViewer VerticalScrollBarVisibility="Auto">
-        <StackPanel Margin="40,28,40,48" MaxWidth="900" HorizontalAlignment="Left">
+    <Grid>
+    <ScrollViewer x:Name="Page" VerticalScrollBarVisibility="Auto" IsEnabled="{Binding IsTicketOpen, Converter={StaticResource InvBool}}">
+        <StackPanel Margin="40,28,40,48" MaxWidth="900">
             <TextBlock Text="Vé của tôi" Style="{StaticResource TextH1}" Margin="0,0,0,16" />
 
             <!-- Chưa đăng nhập -->
-            <StackPanel Visibility="{Binding IsSignedIn, Converter={StaticResource InvBoolToVis}}" Margin="0,40">
-                <TextBlock Text="Bạn cần đăng nhập để xem vé đã đặt." Style="{StaticResource TextSecondaryBody}" />
-                <Button Content="Đăng nhập" Style="{StaticResource PrimaryButton}" Command="{Binding SignInCommand}" HorizontalAlignment="Left" Margin="0,12,0,0" />
+            <StackPanel Visibility="{Binding IsSignedIn, Converter={StaticResource InvBoolToVis}}" HorizontalAlignment="Center" Margin="0,120,0,0">
+                <Border Width="96" Height="96" CornerRadius="48" Background="{StaticResource NavySurface}" BorderBrush="{StaticResource NavyBorder}"
+                        BorderThickness="1" HorizontalAlignment="Center" Margin="0,0,0,18">
+                    <Path Data="{StaticResource IconTicket}" Fill="{StaticResource TextSecondary}" Width="42" Height="42" Stretch="Uniform" />
+                </Border>
+                <TextBlock Text="Bạn cần đăng nhập để xem vé đã đặt." Style="{StaticResource TextSecondaryBody}" HorizontalAlignment="Center" />
+                <Button Content="Đăng nhập" Style="{StaticResource PrimaryButton}" Command="{Binding SignInCommand}" HorizontalAlignment="Center" Margin="0,16,0,0" Padding="28,10" />
             </StackPanel>
 
             <ctl:StatefulContent Visibility="{Binding IsSignedIn, Converter={StaticResource BoolToVis}}" IsLoading="{Binding Tickets.IsLoading}"
                                  IsEmpty="{Binding Tickets.IsEmpty}" IsError="{Binding Tickets.IsError}" ErrorText="{Binding Tickets.Error}"
-                                 RetryCommand="{Binding RetryCommand}" EmptyText="Bạn chưa có vé nào" MinHeight="200">
+                                 RetryCommand="{Binding RetryCommand}" EmptyText="Bạn chưa có vé nào" MinHeight="420"
+                                 EmptyActionText="Xem phim đang chiếu" EmptyActionCommand="{Binding GoHomeCommand}">
                 <ctl:StatefulContent.Skeleton>
                     <StackPanel><ctl:SkeletonBox Height="110" Margin="0,0,0,12" /><ctl:SkeletonBox Height="110" Margin="0,0,0,12" /></StackPanel>
                 </ctl:StatefulContent.Skeleton>
                 <ItemsControl ItemsSource="{Binding Tickets.Items}">
                     <ItemsControl.ItemTemplate>
                         <DataTemplate>
-                            <Border Style="{StaticResource CardBorder}" Padding="18" Margin="0,0,0,12">
+                            <!-- Bấm vào vé để xem chi tiết và mã QR -->
+                            <Button Style="{StaticResource GhostButton}" HorizontalContentAlignment="Stretch" Padding="0" Margin="0,0,0,12"
+                                    AutomationProperties.Name="{Binding Code, StringFormat='Xem vé {0}'}"
+                                    Command="{Binding DataContext.OpenTicketCommand, RelativeSource={RelativeSource AncestorType=ctl:StatefulContent}}"
+                                    CommandParameter="{Binding}">
+                            <Border Style="{StaticResource CardBorder}" Padding="18">
                                 <Grid>
                                     <Grid.ColumnDefinitions><ColumnDefinition Width="*" /><ColumnDefinition Width="Auto" /></Grid.ColumnDefinitions>
                                     <StackPanel>
@@ -35,15 +46,100 @@
                                         </TextBlock>
                                     </StackPanel>
                                     <StackPanel Grid.Column="1" HorizontalAlignment="Right">
-                                        <TextBlock Text="{Binding Code}" FontSize="18" FontWeight="ExtraBold" Foreground="{StaticResource AccentGold}" HorizontalAlignment="Right" />
+                                        <TextBlock Text="{Binding Code}" FontSize="18" FontWeight="ExtraBold" Foreground="{StaticResource TextPrimary}" HorizontalAlignment="Right" />
                                         <TextBlock Text="{Binding TotalAmount, Converter={StaticResource Money}}" HorizontalAlignment="Right" Margin="0,4,0,0" />
+                                        <TextBlock Text="Xem vé và mã QR →" Style="{StaticResource TextCaption}" HorizontalAlignment="Right" Margin="0,8,0,0" />
                                     </StackPanel>
                                 </Grid>
                             </Border>
+                            </Button>
                         </DataTemplate>
                     </ItemsControl.ItemTemplate>
                 </ItemsControl>
             </ctl:StatefulContent>
         </StackPanel>
     </ScrollViewer>
+
+    <!-- ===== Chi tiết vé mở đè lên danh sách ===== -->
+    <Grid Visibility="{Binding IsTicketOpen, Converter={StaticResource BoolToVis}}">
+        <Rectangle Fill="#E60E0F13">
+            <Rectangle.InputBindings>
+                <MouseBinding MouseAction="LeftClick" Command="{Binding CloseTicketCommand}" />
+            </Rectangle.InputBindings>
+        </Rectangle>
+        <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalAlignment="Center" VerticalAlignment="Center" Margin="24" Focusable="False">
+            <Border Width="760" CornerRadius="14" Background="{StaticResource NavySurface}" BorderBrush="{StaticResource NavyBorder}" BorderThickness="1" Padding="26,22">
+                <StackPanel DataContext="{Binding SelectedTicket}">
+                    <DockPanel Margin="0,0,0,18">
+                        <Button x:Name="CloseTicketButton" DockPanel.Dock="Right" Content="Đóng" Style="{StaticResource SecondaryButton}" Padding="18,8" VerticalAlignment="Top"
+                                Command="{Binding DataContext.CloseTicketCommand, RelativeSource={RelativeSource AncestorType=UserControl}}" />
+                        <StackPanel>
+                            <TextBlock Text="CineBook · VÉ ĐIỆN TỬ" Style="{StaticResource TextCaption}" FontWeight="SemiBold" />
+                            <TextBlock Text="{Binding StateText}" Style="{StaticResource TextCaption}" Margin="0,2,0,0" />
+                        </StackPanel>
+                    </DockPanel>
+
+                    <Grid>
+                        <Grid.ColumnDefinitions><ColumnDefinition Width="*" /><ColumnDefinition Width="Auto" /><ColumnDefinition Width="230" /></Grid.ColumnDefinitions>
+
+                        <StackPanel Margin="0,0,22,0">
+                            <DockPanel>
+                                <ctl:PosterView DataContext="{Binding Movie}" Width="80" Height="120" DecodeWidth="160" Margin="0,0,16,0" VerticalAlignment="Top"
+                                                Visibility="{Binding Converter={StaticResource NullToCollapsed}}" />
+                                <StackPanel>
+                                    <TextBlock Text="{Binding Booking.MovieTitle}" Style="{StaticResource TextH2}" TextWrapping="Wrap" />
+                                    <StackPanel Orientation="Horizontal" Margin="0,8,0,0" Visibility="{Binding Movie, Converter={StaticResource NullToCollapsed}}">
+                                        <ctl:AgeBadge Code="{Binding Movie.AgeRating}" Margin="0,0,10,0" />
+                                        <TextBlock Text="{Binding Movie.GenresText}" Style="{StaticResource TextCaption}" VerticalAlignment="Center" />
+                                    </StackPanel>
+                                    <TextBlock Text="{Binding EndText}" Style="{StaticResource TextCaption}" Margin="0,6,0,0" TextWrapping="Wrap" />
+                                </StackPanel>
+                            </DockPanel>
+
+                            <TextBlock Text="Thời gian" Style="{StaticResource TextCaption}" Margin="0,18,0,0" />
+                            <TextBlock Text="{Binding TimeText}" FontSize="26" FontWeight="Bold" />
+                            <TextBlock Text="{Binding DateText}" Style="{StaticResource TextSecondaryBody}" />
+
+                            <TextBlock Text="Địa điểm" Style="{StaticResource TextCaption}" Margin="0,16,0,4" />
+                            <ctl:BrandLogo BrandId="{Binding Cinema.Brand.Id}" BrandName="{Binding Cinema.Brand.Name}" Margin="0,0,0,6"
+                                           Visibility="{Binding Cinema, Converter={StaticResource NullToCollapsed}}" />
+                            <TextBlock Text="{Binding Booking.CinemaName}" Style="{StaticResource TextH3}" TextWrapping="Wrap" />
+                            <TextBlock Text="{Binding AddressText}" Style="{StaticResource TextCaption}" TextWrapping="Wrap" />
+                            <TextBlock Text="{Binding Booking.AuditoriumName}" Style="{StaticResource TextSecondaryBody}" Margin="0,4,0,0" />
+
+                            <TextBlock Text="{Binding SeatCountText}" Style="{StaticResource TextCaption}" Margin="0,16,0,0" />
+                            <TextBlock Text="{Binding Booking.SeatsText}" FontSize="20" FontWeight="Bold" TextWrapping="Wrap" />
+
+                            <TextBlock Text="Tổng thanh toán" Style="{StaticResource TextCaption}" Margin="0,16,0,0" />
+                            <TextBlock Text="{Binding Booking.TotalAmount, Converter={StaticResource Money}}" FontSize="18" FontWeight="SemiBold" />
+                        </StackPanel>
+
+                        <Border Grid.Column="1" Width="1" Background="{StaticResource NavyBorder}" />
+
+                        <StackPanel Grid.Column="2" Margin="22,0,0,0" VerticalAlignment="Center">
+                            <Border Background="White" Padding="6" CornerRadius="10" HorizontalAlignment="Center">
+                                <ctl:QrCodeView Code="{Binding Booking.Code}" Width="190" Height="190" AutomationProperties.Name="Mã QR của vé" />
+                            </Border>
+                            <TextBlock Text="Mã đặt vé" Style="{StaticResource TextCaption}" HorizontalAlignment="Center" Margin="0,14,0,0" />
+                            <!-- Ô chỉ đọc không viền để bôi đen, sao chép mã; bỏ khung mặc định kẻo mã dài bị cắt -->
+                            <TextBox Text="{Binding Booking.Code, Mode=OneWay}" IsReadOnly="True" Foreground="{StaticResource TextPrimary}" CaretBrush="Transparent"
+                                     FontFamily="{StaticResource AppFont}" FontSize="20" FontWeight="Bold" HorizontalAlignment="Center" TextAlignment="Center">
+                                <TextBox.Style>
+                                    <Style TargetType="TextBox">
+                                        <Setter Property="Template">
+                                            <Setter.Value>
+                                                <ControlTemplate TargetType="TextBox"><ScrollViewer x:Name="PART_ContentHost" Focusable="False" /></ControlTemplate>
+                                            </Setter.Value>
+                                        </Setter>
+                                    </Style>
+                                </TextBox.Style>
+                            </TextBox>
+                            <TextBlock Text="Vé thử nghiệm. Mã QR chứa mã đặt vé." Style="{StaticResource TextCaption}" TextWrapping="Wrap" TextAlignment="Center" Margin="0,8,0,0" />
+                        </StackPanel>
+                    </Grid>
+                </StackPanel>
+            </Border>
+        </ScrollViewer>
+    </Grid>
+    </Grid>
 </UserControl>

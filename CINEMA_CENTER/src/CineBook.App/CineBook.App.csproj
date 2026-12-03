@@ -14,6 +14,8 @@
 
   <ItemGroup>
     <Resource Include="Assets\Brands\*.png" />
+    <!-- Be Vietnam Pro (SIL Open Font License 1.1) -->
+    <Resource Include="Assets\Fonts\*.ttf" />
     <None Remove="poster\Call From The Deep.jpg" />
     <None Remove="poster\City of Shadows.jpg" />
     <None Remove="poster\conan-ultra.jpg" />
