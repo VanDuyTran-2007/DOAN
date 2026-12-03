@@ -1,7 +1,6 @@
 using CineBook.Helpers;
 using CineBook.Navigation;
 using CineBook.Services;
-using CineBook.Services.Api;
 using CineBook.Services.Interfaces;
 using CineBook.Services.Mock;
 using CineBook.ViewModels;

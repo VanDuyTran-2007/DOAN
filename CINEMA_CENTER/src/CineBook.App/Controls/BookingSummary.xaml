@@ -69,8 +69,8 @@
             </StackPanel>
 
             <Grid>
-                <TextBlock Text="Tạm tính" VerticalAlignment="Center" FontWeight="SemiBold" />
-                <TextBlock Text="{Binding GrandTotal, Converter={StaticResource Money}}" HorizontalAlignment="Right" FontSize="22" FontWeight="Bold" Foreground="{StaticResource AccentGold}" />
+                <TextBlock Text="Tổng cộng" VerticalAlignment="Center" FontWeight="SemiBold" />
+                <TextBlock Text="{Binding GrandTotal, Converter={StaticResource Money}}" HorizontalAlignment="Right" FontSize="22" FontWeight="Bold" Foreground="{StaticResource TextPrimary}" />
             </Grid>
 
             <!-- Đồng hồ giữ ghế -->
@@ -78,7 +78,7 @@
                 <Grid>
                     <TextBlock Text="Thời gian giữ ghế" Style="{StaticResource TextCaption}" VerticalAlignment="Center" />
                     <TextBlock Text="{Binding CountdownText}" HorizontalAlignment="Right" FontSize="20" FontWeight="Bold"
-                               Foreground="{StaticResource AccentGold}" Visibility="{Binding IsHolding, Converter={StaticResource BoolToVis}}" />
+                               Foreground="{StaticResource TextPrimary}" Visibility="{Binding IsHolding, Converter={StaticResource BoolToVis}}" />
                     <TextBlock Text="10:00 sau khi giữ ghế" HorizontalAlignment="Right" Style="{StaticResource TextCaption}" Foreground="{StaticResource TextMuted}"
                                Visibility="{Binding IsHolding, Converter={StaticResource InvBoolToVis}}" />
                 </Grid>

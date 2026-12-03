@@ -11,15 +11,25 @@
 
         <StackPanel HorizontalAlignment="Center" VerticalAlignment="Center" Margin="0,32"
                     Visibility="{Binding IsEmpty, ElementName=StateRoot, Converter={StaticResource BoolToVis}}">
-            <Path Data="{StaticResource IconTicket}" Fill="{StaticResource TextMuted}" Width="36" Height="36" Stretch="Uniform" Margin="0,0,0,10" />
+            <Border Width="76" Height="76" CornerRadius="38" Background="{StaticResource NavySurface}" BorderBrush="{StaticResource NavyBorder}"
+                    BorderThickness="1" HorizontalAlignment="Center" Margin="0,0,0,14">
+                <Path Data="{StaticResource IconTicket}" Fill="{StaticResource TextSecondary}" Width="32" Height="32" Stretch="Uniform" />
+            </Border>
             <TextBlock Text="{Binding EmptyText, ElementName=StateRoot}" Style="{StaticResource TextSecondaryBody}" TextAlignment="Center" />
+            <Button Content="{Binding EmptyActionText, ElementName=StateRoot}" Style="{StaticResource SecondaryButton}" HorizontalAlignment="Center" Margin="0,14,0,0" Padding="20,9"
+                    Command="{Binding EmptyCommand, ElementName=StateRoot}"
+                    Visibility="{Binding EmptyCommand, ElementName=StateRoot, Converter={StaticResource NullToCollapsed}}" />
         </StackPanel>
 
         <StackPanel HorizontalAlignment="Center" VerticalAlignment="Center" Margin="0,32"
                     Visibility="{Binding IsError, ElementName=StateRoot, Converter={StaticResource BoolToVis}}">
+            <Border Width="76" Height="76" CornerRadius="38" Background="{StaticResource NavySurface}" BorderBrush="{StaticResource Error}"
+                    BorderThickness="1" HorizontalAlignment="Center" Margin="0,0,0,14">
+                <Path Data="{StaticResource IconAlert}" Fill="{StaticResource Error}" Width="32" Height="32" Stretch="Uniform" />
+            </Border>
             <TextBlock Text="Không tải được dữ liệu" Style="{StaticResource TextH3}" HorizontalAlignment="Center" />
             <TextBlock Text="{Binding ErrorText, ElementName=StateRoot}" Style="{StaticResource TextError}" HorizontalAlignment="Center" Margin="0,4,0,12" />
-            <Button Content="Thử lại" Style="{StaticResource PrimaryButton}" HorizontalAlignment="Center"
+            <Button Content="Thử lại" Style="{StaticResource SecondaryButton}" HorizontalAlignment="Center" Padding="24,9"
                     Command="{Binding RetryCommand, ElementName=StateRoot}" />
         </StackPanel>
     </Grid>

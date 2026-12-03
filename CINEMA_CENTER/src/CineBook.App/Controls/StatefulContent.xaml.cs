@@ -19,7 +19,10 @@ public partial class StatefulContent : UserControl
     public static readonly DependencyProperty ShowBodyProperty = DependencyProperty.Register(nameof(ShowBody), typeof(bool), typeof(StatefulContent), new PropertyMetadata(true));
     public static readonly DependencyProperty EmptyTextProperty = DependencyProperty.Register(nameof(EmptyText), typeof(string), typeof(StatefulContent), new PropertyMetadata("Chưa có dữ liệu"));
     public static readonly DependencyProperty ErrorTextProperty = DependencyProperty.Register(nameof(ErrorText), typeof(string), typeof(StatefulContent));
-    public static readonly DependencyProperty RetryCommandProperty = DependencyProperty.Register(nameof(RetryCommand), typeof(ICommand), typeof(StatefulContent));
+    public static readonly DependencyProperty RetryCommandProperty = DependencyProperty.Register(nameof(RetryCommand), typeof(ICommand), typeof(StatefulContent), new PropertyMetadata(null, OnActionChanged));
+    public static readonly DependencyProperty EmptyActionCommandProperty = DependencyProperty.Register(nameof(EmptyActionCommand), typeof(ICommand), typeof(StatefulContent), new PropertyMetadata(null, OnActionChanged));
+    public static readonly DependencyProperty EmptyActionTextProperty = DependencyProperty.Register(nameof(EmptyActionText), typeof(string), typeof(StatefulContent), new PropertyMetadata("Tải lại"));
+    public static readonly DependencyProperty EmptyCommandProperty = DependencyProperty.Register(nameof(EmptyCommand), typeof(ICommand), typeof(StatefulContent));
 
     public object? Body { get => GetValue(BodyProperty); set => SetValue(BodyProperty, value); }
     public object? Skeleton { get => GetValue(SkeletonProperty); set => SetValue(SkeletonProperty, value); }
@@ -30,6 +33,17 @@ public partial class StatefulContent : UserControl
     public string EmptyText { get => (string)GetValue(EmptyTextProperty); set => SetValue(EmptyTextProperty, value); }
     public string? ErrorText { get => (string?)GetValue(ErrorTextProperty); set => SetValue(ErrorTextProperty, value); }
     public ICommand? RetryCommand { get => (ICommand?)GetValue(RetryCommandProperty); set => SetValue(RetryCommandProperty, value); }
+
+    /// <summary>Hành động riêng ở trạng thái trống (ví dụ "Xóa bộ lọc"); không đặt thì nút trống gọi RetryCommand.</summary>
+    public ICommand? EmptyActionCommand { get => (ICommand?)GetValue(EmptyActionCommandProperty); set => SetValue(EmptyActionCommandProperty, value); }
+    public string EmptyActionText { get => (string)GetValue(EmptyActionTextProperty); set => SetValue(EmptyActionTextProperty, value); }
+    public ICommand? EmptyCommand { get => (ICommand?)GetValue(EmptyCommandProperty); private set => SetValue(EmptyCommandProperty, value); }
+
+    private static void OnActionChanged(DependencyObject d, DependencyPropertyChangedEventArgs e)
+    {
+        var c = (StatefulContent)d;
+        c.EmptyCommand = c.EmptyActionCommand ?? c.RetryCommand;
+    }
 
     // Nội dung chỉ hiện khi không ở trạng thái loading/empty/error.
     private static void OnStateChanged(DependencyObject d, DependencyPropertyChangedEventArgs e)

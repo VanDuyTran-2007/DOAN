@@ -21,7 +21,7 @@
                             <StackPanel Grid.Column="1" Margin="16,0" VerticalAlignment="Center">
                                 <TextBlock Text="{Binding Combo.Name}" Style="{StaticResource TextH3}" />
                                 <TextBlock Text="{Binding Combo.Description}" Style="{StaticResource TextCaption}" Margin="0,2,0,6" />
-                                <TextBlock Text="{Binding Combo.Price, Converter={StaticResource Money}}" Foreground="{StaticResource AccentGold}" FontWeight="SemiBold" />
+                                <TextBlock Text="{Binding Combo.Price, Converter={StaticResource Money}}" Foreground="{StaticResource TextPrimary}" FontWeight="SemiBold" />
                             </StackPanel>
                             <StackPanel Grid.Column="2" Orientation="Horizontal" VerticalAlignment="Center">
                                 <Button Style="{StaticResource SecondaryButton}" Padding="0" Width="34" Height="34"

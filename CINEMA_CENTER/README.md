@@ -104,5 +104,5 @@ dotnet run --project src/CineBook.App -- "--page=booking:st|m01|cgv-1|20261116|4
 - Ngày sinh khi đăng ký nhận 8 chữ số và tự định dạng thành `dd/MM/yyyy`.
 - Đăng nhập trước khi giữ ghế hoặc đặt vé. API kiểm tra cookie phiên và chủ sở hữu đơn. Xác nhận thanh toán mô phỏng mặc định bật ở môi trường Development.
 - "Nhắc tôi" và Quên mật khẩu hiện chỉ hiện toast.
-- Mã QR trên vé là **placeholder** (không quét được).
+- Mã QR trên vé quét được và chứa mã đặt vé; chưa có hệ thống soát vé tại rạp.
 - Trang chủ ưu tiên thành phố lưu trong tài khoản khi thành phố đó có trong danh mục demo. Khi chưa chọn, vị trí mặc định của bản demo là TP.HCM.

@@ -11,7 +11,7 @@ namespace CineBook.ViewModels;
 /// <summary>Trang Danh mục / Phim: lưới phim, lọc theo thể loại, trạng thái, định dạng, sắp xếp; "Tải thêm" để phân trang.</summary>
 public partial class CategoriesViewModel : ViewModelBase
 {
-    private const int PageSize = 8;
+    private const int PageSize = 24;
     private readonly IMovieService _movies;
     private readonly INavigationService _nav;
     private readonly IToastService _toast;
@@ -89,7 +89,8 @@ public partial class CategoriesViewModel : ViewModelBase
             TotalCount = r.TotalCount; HasMore = r.HasMore;
             IsEmpty = Items.Count == 0;
         }
-        catch (OperationCanceledException) { return; }
+        catch (OperationCanceledException) when (ct.IsCancellationRequested) { return; }
+        catch (OperationCanceledException) { Error = "Máy chủ phản hồi quá chậm. Vui lòng thử lại."; IsError = true; }
         catch (Exception ex) { Error = ex.Message; IsError = true; }
         IsLoading = false;
     }
@@ -117,4 +118,13 @@ public partial class CategoriesViewModel : ViewModelBase
 
     [RelayCommand] private void Remind(Movie movie) => _toast.Show($"Đã bật nhắc lịch khởi chiếu \"{movie.Title}\"", ToastKind.Success);
     [RelayCommand] private Task Retry() => ReloadAsync();
+
+    [RelayCommand]
+    private Task ResetFilters()
+    {
+        _suspend = true;
+        SelectedGenre = Genres[0]; SelectedStatus = Statuses[0]; SelectedFormat = Formats[0]; SelectedSort = Sorts[0];
+        _suspend = false;
+        return ReloadAsync();
+    }
 }

@@ -15,18 +15,22 @@ public class ScoreTextConverter : IValueConverter
 }
 
 /// <summary>
-/// Repeats the bound text separated by spaces, e.g. "T18" -> "T18 T18 T18".
-/// Single-character codes (P, K) repeat more times so the strip stays filled.
-/// Used only by AgeBadge for the thin strip at the bottom.
+/// Rating (0-10) -> width of the gold star row, so 7.5 fills 75% of the five stars.
+/// ConverterParameter = full width of the row. Used by the home hero banner.
 /// </summary>
-public class RepeatTextConverter : IValueConverter
+public class RatingWidthConverter : IValueConverter
 {
     public object Convert(object value, Type t, object p, CultureInfo c)
     {
-        string text = value?.ToString() ?? "";
-        if (text.Length == 0) return "";
-        int count = text.Length == 1 ? 6 : 3;
-        return string.Join(" ", Enumerable.Repeat(text, count));
+        double full = double.TryParse(p as string, NumberStyles.Float, CultureInfo.InvariantCulture, out var w) ? w : 100;
+        return value is double d ? Math.Clamp(d / 10, 0, 1) * full : 0d;
     }
+    public object ConvertBack(object value, Type t, object p, CultureInfo c) => throw new NotSupportedException();
+}
+
+/// <summary>Any value (enum or string) -> its text, so XAML triggers can compare it. Used by AgeBadge.</summary>
+public class ToTextConverter : IValueConverter
+{
+    public object Convert(object value, Type t, object p, CultureInfo c) => value?.ToString() ?? "";
     public object ConvertBack(object value, Type t, object p, CultureInfo c) => throw new NotSupportedException();
 }

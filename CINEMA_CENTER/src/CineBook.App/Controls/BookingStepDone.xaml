@@ -24,7 +24,7 @@
                         <Run Text="{Binding CompletedBooking.AuditoriumName, Mode=OneWay}" /><Run Text=" · " /><Run Text="{Binding CompletedBooking.StartTime, Mode=OneWay, StringFormat='HH:mm dd/MM/yyyy'}" />
                     </TextBlock>
                     <TextBlock Text="Ghế" Style="{StaticResource TextCaption}" Margin="0,14,0,0" />
-                    <TextBlock Text="{Binding CompletedBooking.SeatsText}" FontSize="20" FontWeight="Bold" Foreground="{StaticResource AccentGold}" TextWrapping="Wrap" />
+                    <TextBlock Text="{Binding CompletedBooking.SeatsText}" FontSize="20" FontWeight="Bold" Foreground="{StaticResource TextPrimary}" TextWrapping="Wrap" />
                     <TextBlock Text="Tổng thanh toán" Style="{StaticResource TextCaption}" Margin="0,14,0,0" />
                     <TextBlock Text="{Binding CompletedBooking.TotalAmount, Converter={StaticResource Money}}" FontSize="18" FontWeight="SemiBold" />
                 </StackPanel>
@@ -34,7 +34,7 @@
 
                 <StackPanel Grid.Column="2" Margin="20" HorizontalAlignment="Center" VerticalAlignment="Center">
                     <Border Background="White" Padding="8" CornerRadius="8" HorizontalAlignment="Center">
-                        <ctl:QrPlaceholder Code="{Binding CompletedBooking.Code}" Width="150" Height="150" />
+                        <ctl:QrCodeView Code="{Binding CompletedBooking.Code}" Width="150" Height="150" />
                     </Border>
                     <TextBlock Text="Mã đặt vé" Style="{StaticResource TextCaption}" HorizontalAlignment="Center" Margin="0,12,0,0" />
                     <TextBlock Text="{Binding CompletedBooking.Code}" FontSize="22" FontWeight="ExtraBold" HorizontalAlignment="Center" />

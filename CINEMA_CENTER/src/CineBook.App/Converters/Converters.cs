@@ -62,23 +62,6 @@ public class MoneyConverter : IValueConverter
     public object ConvertBack(object value, Type t, object p, CultureInfo c) => throw new NotSupportedException();
 }
 
-/// <summary>AgeRating → màu nhãn tuổi lấy từ theme.</summary>
-public class AgeRatingBrushConverter : IValueConverter
-{
-    public object Convert(object value, Type t, object p, CultureInfo c)
-    {
-        string key = value is AgeRating a ? a switch
-        {
-            AgeRating.P or AgeRating.K => "Success",
-            AgeRating.T13 => "AccentGold",
-            AgeRating.T16 => "BurgundyHover",
-            _ => "Error"
-        } : "TextMuted";
-        return (Brush)Application.Current.FindResource(key);
-    }
-    public object ConvertBack(object value, Type t, object p, CultureInfo c) => throw new NotSupportedException();
-}
-
 /// <summary>int → Visible nếu lớn hơn 0.</summary>
 public class CountToVisibilityConverter : IValueConverter
 {
@@ -159,7 +142,9 @@ public class BackdropBrushConverter : IValueConverter
     public object Convert(object value, Type t, object p, CultureInfo c)
     {
         if (value is not Movie movie) return Brushes.Transparent;
-        return PosterBrushConverter.TryCreatePosterBrush(movie.PosterUrl, 768, useAsBackdrop: true)
+        // ConverterParameter="Art": ảnh nét cỡ lớn cho key art của hero; mặc định: bản nhỏ để làm nền mờ.
+        int width = p as string == "Art" ? 1280 : 768;
+        return PosterBrushConverter.TryCreatePosterBrush(movie.PosterUrl, width, useAsBackdrop: true)
             ?? PosterBrushConverter.Gradient(movie.PlaceholderColorHex, new Point(0, 0), new Point(1, 0.8));
     }
     public object ConvertBack(object value, Type t, object p, CultureInfo c) => throw new NotSupportedException();
@@ -177,6 +162,13 @@ public class ShowtimeSelectedConverter : IMultiValueConverter
 {
     public object Convert(object[] values, Type t, object p, CultureInfo c)
         => values.Length == 2 && values[0] is string id && values[1] is Showtime s && s.Id == id;
+    public object[] ConvertBack(object value, Type[] t, object p, CultureInfo c) => throw new NotSupportedException();
+}
+
+/// <summary>Hai giá trị bằng nhau (dùng để tô dòng đang chọn trong danh sách).</summary>
+public class SameValueConverter : IMultiValueConverter
+{
+    public object Convert(object[] values, Type t, object p, CultureInfo c) => values.Length == 2 && values[0] is string a && values[1] is string b && a == b;
     public object[] ConvertBack(object value, Type[] t, object p, CultureInfo c) => throw new NotSupportedException();
 }
 
