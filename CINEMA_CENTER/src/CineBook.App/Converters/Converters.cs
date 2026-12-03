@@ -1,4 +1,5 @@
 using System.Globalization;
+using System.IO;
 using System.Windows;
 using System.Windows.Data;
 using System.Windows.Media;
@@ -69,7 +70,7 @@ public class CountToVisibilityConverter : IValueConverter
 }
 
 /// <summary>
-/// Movie → brush poster. Chưa có PosterUrl thật thì sinh gradient từ màu placeholder (không dùng poster có bản quyền).
+/// Movie → brush poster. Tự động tải ảnh từ Resource hoặc thư mục output; nếu thiếu file sẽ chuyển sang màu nền Gradient.
 /// </summary>
 public class PosterBrushConverter : IMultiValueConverter
 {

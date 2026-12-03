@@ -1,6 +1,7 @@
 using CineBook.Helpers;
 using CineBook.Navigation;
 using CineBook.Services;
+using CineBook.Services.Api;
 using CineBook.Services.Interfaces;
 using CineBook.Services.Mock;
 using CineBook.ViewModels;
@@ -75,7 +76,7 @@ public partial class App : Application
         services.AddSingleton<ISocialAuthService>(provider => provider.GetRequiredService<ApiAccountService>());
         services.AddSingleton<ILocationService, WindowsLocationService>();
 
-        // ---- Hạ tầng frontend (backend không cần đụng) ----
+        // ---- Hạ tầng frontend ----
         services.AddSingleton<AppState>();
         services.AddSingleton<IToastService, ToastService>();
         services.AddSingleton<INavigationService, NavigationService>();
@@ -83,7 +84,6 @@ public partial class App : Application
         services.AddSingleton<MainViewModel>();
         services.AddSingleton<MainWindow>();
 
-        // Mỗi trang là Transient để mỗi lần mở có state mới.
         services.AddTransient<HomeViewModel>();
         services.AddTransient<CategoriesViewModel>();
         services.AddTransient<CinemasViewModel>();

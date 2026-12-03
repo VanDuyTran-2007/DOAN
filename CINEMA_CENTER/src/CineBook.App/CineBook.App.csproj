@@ -18,16 +18,21 @@
     <Resource Include="Assets\Fonts\*.ttf" />
     <None Remove="poster\Call From The Deep.jpg" />
     <None Remove="poster\City of Shadows.jpg" />
+    <None Remove="poster\conan-ultra.jpg" />
     <None Remove="poster\Dragon Empire.jpg" />
     <None Remove="poster\Forgotten Land.jpg" />
+    <None Remove="poster\hexed.jpg" />
     <None Remove="poster\Last Lap.jpg" />
     <None Remove="poster\Little Heroes.jpg" />
+    <None Remove="poster\ma-mut.jpg" />
     <None Remove="poster\Missing File.jpg" />
     <None Remove="poster\Moon Squadron.jpg" />
     <None Remove="poster\Our Summer.jpg" />
+    <None Remove="poster\pororo.jpg" />
     <None Remove="poster\Reluctant Wedding.jpg" />
     <None Remove="poster\The Cat Who Sought The Sea.jpg" />
     <None Remove="poster\The Old House.jpg" />
+    <None Remove="poster\trai-giam-hanh-phuc.jpg" />
   </ItemGroup>
 
   <ItemGroup>
@@ -40,17 +45,25 @@
   <ItemGroup>
     <Resource Include="Assets\CineBook.ico" />
     <Resource Include="poster\Call From The Deep.jpg" />
+    <Resource Include="poster\City of Shadows - Copy.jpg" />
     <Resource Include="poster\City of Shadows.jpg" />
+    <Resource Include="poster\conan-ultra.jpg" />
+    <Resource Include="poster\Dragon Empire - Copy.jpg" />
     <Resource Include="poster\Dragon Empire.jpg" />
     <Resource Include="poster\Forgotten Land.jpg" />
+    <Resource Include="poster\hexed.jpg" />
     <Resource Include="poster\Last Lap.jpg" />
     <Resource Include="poster\Little Heroes.jpg" />
+    <Resource Include="poster\ma-mut.jpg" />
     <Resource Include="poster\Missing File.jpg" />
     <Resource Include="poster\Moon Squadron.jpg" />
     <Resource Include="poster\Our Summer.jpg" />
+    <Resource Include="poster\pororo.jpg" />
     <Resource Include="poster\Reluctant Wedding.jpg" />
     <Resource Include="poster\The Cat Who Sought The Sea.jpg" />
+    <Resource Include="poster\The Old House - Copy.jpg" />
     <Resource Include="poster\The Old House.jpg" />
+    <Resource Include="poster\trai-giam-hanh-phuc.jpg" />
   </ItemGroup>
 
 </Project>
