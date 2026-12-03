@@ -18,23 +18,42 @@
                                   KeyboardNavigation.TabNavigation="Cycle">
                         <Grid>
                             <ctl:CinematicAmbientLayer x:Name="PreviewGlow" />
-                            <StackPanel Margin="11">
-                                <ctl:CinematicTrailerPlayer x:Name="PreviewVideo" Focusable="False" />
-                                <TextBlock Text="{Binding Title}" Style="{StaticResource TextH3}" TextWrapping="Wrap" Margin="2,9,2,3" />
-                                <WrapPanel Margin="2,0,2,7">
-                                    <Border Background="{Binding AgeRating, Converter={StaticResource AgeBrush}}" CornerRadius="8" Padding="6,2" Margin="0,0,7,3">
-                                        <TextBlock Text="{Binding AgeRating}" FontSize="11" FontWeight="Bold" />
-                                    </Border>
-                                    <TextBlock Foreground="{StaticResource AccentGold}" Margin="0,0,7,3"
-                                               Text="{Binding RatingText, StringFormat='★ {0}'}" Visibility="{Binding HasRating, Converter={StaticResource BoolToVis}}" />
-                                    <TextBlock Text="{Binding GenresText}" Style="{StaticResource TextCaption}" TextWrapping="Wrap" Margin="0,0,0,3" />
-                                </WrapPanel>
-                                <WrapPanel>
-                                    <Button x:Name="PrimaryAction" Style="{StaticResource PrimaryButton}" Click="OnPrimaryAction"
-                                            Padding="11,6" Margin="0,0,6,4" />
-                                    <Button x:Name="DetailAction" Content="Xem chi tiết" Style="{StaticResource SecondaryButton}"
-                                            Padding="11,6" Margin="0,0,0,4" Click="OnDetailAction" />
-                                </WrapPanel>
+                            <StackPanel>
+                                <!-- Cả khối thông tin là một nút: bấm là mở trang chi tiết -->
+                                <Button x:Name="DetailAction" Click="OnDetailAction" Cursor="Hand" HorizontalContentAlignment="Stretch"
+                                        AutomationProperties.Name="Xem chi tiết phim">
+                                    <Button.Template>
+                                        <ControlTemplate TargetType="Button">
+                                            <Border x:Name="Bd" Background="Transparent" CornerRadius="11" Padding="16,14,16,12"
+                                                    BorderThickness="2" BorderBrush="Transparent">
+                                                <ContentPresenter />
+                                            </Border>
+                                            <ControlTemplate.Triggers>
+                                                <Trigger Property="IsMouseOver" Value="True"><Setter TargetName="Bd" Property="Background" Value="#14FFFFFF" /></Trigger>
+                                                <Trigger Property="IsKeyboardFocused" Value="True"><Setter TargetName="Bd" Property="BorderBrush" Value="{StaticResource FocusRing}" /></Trigger>
+                                            </ControlTemplate.Triggers>
+                                        </ControlTemplate>
+                                    </Button.Template>
+                                    <StackPanel>
+                                        <TextBlock Text="{Binding Title}" Style="{StaticResource TextH3}" TextWrapping="Wrap" />
+                                        <TextBlock Text="{Binding OriginalTitle}" Style="{StaticResource TextCaption}" Foreground="{StaticResource TextMuted}" TextTrimming="CharacterEllipsis" />
+                                        <StackPanel Orientation="Horizontal" Margin="0,10,0,0">
+                                            <ctl:AgeBadge Code="{Binding AgeRating}" Margin="0,0,10,0" />
+                                            <TextBlock Foreground="{StaticResource AccentGold}" FontSize="13" FontWeight="SemiBold" VerticalAlignment="Center" Margin="0,0,10,0"
+                                                       Text="{Binding RatingText, StringFormat='★ {0}'}" Visibility="{Binding HasRating, Converter={StaticResource BoolToVis}}" />
+                                            <TextBlock Text="{Binding DurationText}" Style="{StaticResource TextCaption}" VerticalAlignment="Center" />
+                                        </StackPanel>
+                                        <TextBlock Text="{Binding GenresText}" Style="{StaticResource TextCaption}" TextWrapping="Wrap" Margin="0,8,0,0" />
+                                        <TextBlock Text="{Binding ReleaseText, StringFormat='Khởi chiếu: {0}'}" Style="{StaticResource TextCaption}" Margin="0,2,0,0" />
+                                        <TextBlock Text="{Binding Description}" Style="{StaticResource TextCaption}" Foreground="{StaticResource TextPrimary}" Margin="0,10,0,0"
+                                                   TextWrapping="Wrap" TextTrimming="CharacterEllipsis" LineHeight="19" LineStackingStrategy="BlockLineHeight" MaxHeight="76" />
+                                        <TextBlock Text="{Binding Director, StringFormat='Đạo diễn: {0}'}" Style="{StaticResource TextCaption}" TextTrimming="CharacterEllipsis" Margin="0,10,0,0" />
+                                        <TextBlock Text="{Binding CastText, StringFormat='Diễn viên: {0}'}" Style="{StaticResource TextCaption}" TextTrimming="CharacterEllipsis" Margin="0,2,0,0" />
+                                        <TextBlock Text="Bấm để xem chi tiết →" Style="{StaticResource TextCaption}" Foreground="{StaticResource TextPrimary}" FontWeight="SemiBold" Margin="0,12,0,0" />
+                                    </StackPanel>
+                                </Button>
+                                <Button x:Name="PrimaryAction" Style="{StaticResource PrimaryButton}" Click="OnPrimaryAction"
+                                        Padding="11,8" Margin="14,0,14,14" />
                             </StackPanel>
                         </Grid>
                     </ScrollViewer>

@@ -12,9 +12,9 @@
                 <Rectangle.Fill>
                     <!-- Navy đặc ở bên phải (chỗ panel) → trong suốt dần sang trái -->
                     <LinearGradientBrush StartPoint="1,0.5" EndPoint="0,0.5">
-                        <GradientStop Color="#F2070F1F" Offset="0" />
-                        <GradientStop Color="#CC070F1F" Offset="0.55" />
-                        <GradientStop Color="#B3070F1F" Offset="1" />
+                        <GradientStop Color="#F20E0F13" Offset="0" />
+                        <GradientStop Color="#CC0E0F13" Offset="0.55" />
+                        <GradientStop Color="#B30E0F13" Offset="1" />
                     </LinearGradientBrush>
                 </Rectangle.Fill>
             </Rectangle>
@@ -29,14 +29,7 @@
 
             <!-- Slogan bên trái -->
             <StackPanel HorizontalAlignment="Left" VerticalAlignment="Center" MaxWidth="480">
-                <TextBlock Text="CineBook" FontSize="56" FontWeight="ExtraBold">
-                    <TextBlock.Foreground>
-                        <LinearGradientBrush StartPoint="0,0" EndPoint="1,0">
-                            <GradientStop Color="{StaticResource BurgundyHoverColor}" Offset="0" />
-                            <GradientStop Color="{StaticResource AccentGoldColor}" Offset="1" />
-                        </LinearGradientBrush>
-                    </TextBlock.Foreground>
-                </TextBlock>
+                <TextBlock Text="CineBook" FontSize="44" FontWeight="ExtraBold" />
                 <TextBlock Text="Đặt vé xem phim nhanh chóng tại mọi hệ thống rạp: CGV, Lotte, BHD Star, Cinestar."
                            Style="{StaticResource TextH3}" Foreground="{StaticResource TextSecondary}" FontWeight="Normal" TextWrapping="Wrap" Margin="0,10,0,0" />
             </StackPanel>

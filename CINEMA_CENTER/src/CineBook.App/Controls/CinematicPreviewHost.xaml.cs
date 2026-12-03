@@ -117,7 +117,6 @@ public partial class CinematicPreviewHost : UserControl
         var primaryCommand = soon ? card.RemindCommand : BookMovieCommand;
         PrimaryAction.Content = soon ? "Nhắc tôi" : "Đặt vé ngay";
         PrimaryAction.Visibility = primaryCommand?.CanExecute(movie) == true ? Visibility.Visible : Visibility.Collapsed;
-        PreviewVideo.Prepare(movie, preview: true);
         Ambient.ShowMovie(movie);
         PreviewGlow.ShowMovie(movie);
         PositionPanel(card);
@@ -126,11 +125,7 @@ public partial class CinematicPreviewHost : UserControl
         PreviewPanel.IsHitTestVisible = true;
         PreviewPanel.Visibility = Visibility.Visible;
         PreviewPanel.UpdateLayout();
-        if (SystemParameters.ClientAreaAnimation)
-        {
-            AnimateOpen();
-            PreviewVideo.Play();
-        }
+        if (SystemParameters.ClientAreaAnimation) AnimateOpen();
 
         if (explicitPreview) DetailAction.Focus();
         else ScheduleClose();
@@ -141,10 +136,9 @@ public partial class CinematicPreviewHost : UserControl
         const double padding = 8;
         var viewportWidth = OverlayLayer.ActualWidth;
         var viewportHeight = OverlayLayer.ActualHeight;
-        var width = Math.Min(348, viewportWidth - padding * 2);
+        var width = Math.Min(320, viewportWidth - padding * 2);
         PreviewPanel.Width = width;
         PreviewPanel.MaxHeight = viewportHeight - padding * 2;
-        PreviewVideo.Height = Math.Min((width - 24) * 9 / 16, viewportHeight * .43);
 
         PreviewPanel.Visibility = Visibility.Visible;
         PreviewPanel.Measure(new Size(width, PreviewPanel.MaxHeight));
@@ -188,7 +182,6 @@ public partial class CinematicPreviewHost : UserControl
         if (_active is null) return;
         _active = null;
         _explicitPreview = false;
-        PreviewVideo.Release();
         PreviewPanel.BeginAnimation(OpacityProperty, null);
         PreviewScale.BeginAnimation(ScaleTransform.ScaleXProperty, null);
         PreviewScale.BeginAnimation(ScaleTransform.ScaleYProperty, null);

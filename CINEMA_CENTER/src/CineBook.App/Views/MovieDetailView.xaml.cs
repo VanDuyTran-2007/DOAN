@@ -2,7 +2,6 @@ using System.ComponentModel;
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Input;
-using System.Windows.Media.Animation;
 using System.Windows.Threading;
 using CineBook.Models;
 using CineBook.ViewModels;
@@ -11,9 +10,6 @@ namespace CineBook.Views;
 
 public partial class MovieDetailView : UserControl
 {
-    private static readonly DependencyProperty AnimatedOffsetProperty = DependencyProperty.Register(
-        "AnimatedOffset", typeof(double), typeof(MovieDetailView), new PropertyMetadata(0.0, OnAnimatedOffsetChanged));
-
     private MovieDetailViewModel? _viewModel;
     private Movie? _displayedMovie;
 
@@ -21,14 +17,16 @@ public partial class MovieDetailView : UserControl
     {
         InitializeComponent();
         Loaded += (_, _) => BindViewModel();
-        Unloaded += (_, _) =>
-        {
-            BindViewModel(active: false);
-            BeginAnimation(AnimatedOffsetProperty, null);
-        };
+        Unloaded += (_, _) => BindViewModel(active: false);
         DataContextChanged += (_, _) =>
         {
             if (IsLoaded) BindViewModel();
+        };
+        PreviewKeyDown += (_, e) =>
+        {
+            if (e.Key != Key.Escape || TrailerOverlay.Visibility != Visibility.Visible) return;
+            CloseTrailer();
+            e.Handled = true;
         };
     }
 
@@ -51,72 +49,44 @@ public partial class MovieDetailView : UserControl
         if (ReferenceEquals(movie, _displayedMovie)) return;
         _displayedMovie = movie;
         Ambient.ShowMovie(movie);
-        if (movie is null)
-        {
-            Trailer.Release();
-            return;
-        }
-
-        Trailer.Prepare(movie);
-        if (_viewModel?.PlayTrailerOnOpen == true) Trailer.Play();
-        if (_viewModel?.OpenSchedule == true && movie.Status != MovieStatus.ComingSoon)
-        {
+        CloseTrailer();
+        if (movie is not null && _viewModel?.PlayTrailerOnOpen == true)
             _ = Dispatcher.InvokeAsync(() =>
             {
-                if (IsLoaded && ReferenceEquals(movie, _displayedMovie)) ScrollToSchedule();
+                if (IsLoaded && ReferenceEquals(movie, _displayedMovie)) OpenTrailer();
             }, DispatcherPriority.Loaded);
-        }
     }
 
-    private void OnMediaRowSizeChanged(object sender, SizeChangedEventArgs e)
-    {
-        if (!e.WidthChanged || e.NewSize.Width <= 0) return;
+    private void OnOpenTrailer(object sender, RoutedEventArgs e) => OpenTrailer();
 
-        var width = e.NewSize.Width;
-        var stacked = width < 560;
-        var posterWidth = stacked ? Math.Min(142, width) : Math.Min(260, width * .24);
-        const int gap = 20;
-        Grid.SetColumnSpan(MoviePoster, stacked ? 2 : 1);
-        Grid.SetColumn(Trailer, stacked ? 0 : 1);
-        Grid.SetColumnSpan(Trailer, stacked ? 2 : 1);
-        Grid.SetRow(Trailer, stacked ? 1 : 0);
-        MoviePoster.Width = posterWidth;
-        MoviePoster.Height = posterWidth * 1.5;
-        MoviePoster.Margin = stacked ? new Thickness(0, 0, 0, gap) : new Thickness(0, 0, gap, 0);
-        Trailer.Height = (stacked ? width : width - posterWidth - gap) * 9 / 16;
+    private void OnCloseTrailer(object sender, RoutedEventArgs e)
+    {
+        CloseTrailer();
+        TrailerButton.Focus();
     }
 
-    private void OnBook(object sender, RoutedEventArgs e) => ScrollToSchedule();
-
-    private void ScrollToSchedule()
+    private void OpenTrailer()
     {
-        var offset = MovieScroll.VerticalOffset;
-        var y = ScheduleHeading.TranslatePoint(new Point(), MovieScroll).Y;
-        var destination = Math.Clamp(offset + y - 12, 0, MovieScroll.ScrollableHeight);
-        SetValue(AnimatedOffsetProperty, offset);
-        BeginAnimation(AnimatedOffsetProperty, null);
-        if (!SystemParameters.ClientAreaAnimation || Math.Abs(destination - offset) < 2)
-        {
-            MovieScroll.ScrollToVerticalOffset(destination);
-            return;
-        }
-
-        BeginAnimation(AnimatedOffsetProperty, new DoubleAnimation(offset, destination, TimeSpan.FromMilliseconds(330))
-        {
-            EasingFunction = new CubicEase { EasingMode = EasingMode.EaseOut },
-        });
+        if (_displayedMovie is not { } movie) return;
+        Page.IsEnabled = false; // không cho Tab ra phần trang bị che
+        TrailerOverlay.Visibility = Visibility.Visible;
+        Trailer.Prepare(movie);
+        Trailer.Play();
+        CloseTrailerButton.Focus();
     }
 
-    private static void OnAnimatedOffsetChanged(DependencyObject element, DependencyPropertyChangedEventArgs e)
+    private void CloseTrailer()
     {
-        var view = (MovieDetailView)element;
-        view.MovieScroll.ScrollToVerticalOffset((double)e.NewValue);
+        Trailer.Release();
+        TrailerOverlay.Visibility = Visibility.Collapsed;
+        Page.IsEnabled = true;
     }
 
-    private void OnManualScroll(object sender, MouseWheelEventArgs e)
+    private void OnOverlaySizeChanged(object sender, SizeChangedEventArgs e)
     {
-        var offset = MovieScroll.VerticalOffset;
-        SetValue(AnimatedOffsetProperty, offset);
-        BeginAnimation(AnimatedOffsetProperty, null);
+        // Khung 16:9 lớn nhất còn chừa chỗ cho nút Đóng và lề.
+        var width = Math.Max(320, Math.Min(Math.Min(1100, e.NewSize.Width - 80), (e.NewSize.Height - 130) * 16 / 9));
+        Trailer.Width = width;
+        Trailer.Height = width * 9 / 16;
     }
 }
