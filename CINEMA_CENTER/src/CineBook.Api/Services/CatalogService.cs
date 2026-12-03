@@ -1,3 +1,4 @@
+using System.Data.Common;
 using CineBook.Api.Data;
 using CineBook.Services;
 using CineBook.Services.Mock;
@@ -13,8 +14,8 @@ public sealed class CatalogService(CineBookDbContext db, TicketPricing pricing)
     public async Task<IEnumerable<object>> MoviesAsync(CancellationToken ct)
     {
         var movies = await db.Movies.AsNoTracking().ToListAsync(ct);
-        var castLookup = await LoadCastLookupAsync(ct);
-        return movies.Select(m => MapMovie(m, castLookup));
+        var related = await LoadDetailsAsync(ct);
+        return movies.Select(m => MapMovie(m, related));
     }
 
     public Task<List<Brand>> BrandsAsync(CancellationToken ct) =>
@@ -73,27 +74,22 @@ public sealed class CatalogService(CineBookDbContext db, TicketPricing pricing)
         public double DistanceKm { get; set; }
     }
 
-    private sealed class MovieCastRow
-    {
-        public string MovieId { get; set; } = "";
-        public string ActorName { get; set; } = "";
-    }
+    private sealed record MovieDetails(ILookup<string, string> Genres, ILookup<string, string> Cast);
 
-    private async Task<Dictionary<string, string[]>> LoadCastLookupAsync(CancellationToken ct)
+    private async Task<MovieDetails> LoadDetailsAsync(CancellationToken ct)
     {
         try
         {
-            var rows = await db.Database
-                .SqlQueryRaw<MovieCastRow>("SELECT MovieId, ActorName FROM MovieCast")
-                .ToListAsync(ct);
-
-            return rows
-                .GroupBy(r => r.MovieId)
-                .ToDictionary(g => g.Key, g => g.Select(x => x.ActorName).ToArray());
+            var genres = await db.MovieGenres.AsNoTracking().OrderBy(row => row.Genre).ToListAsync(ct);
+            var cast = await db.MovieCast.AsNoTracking().OrderBy(row => row.SortOrder).ToListAsync(ct);
+            return new(genres.ToLookup(row => row.MovieId, row => row.Genre),
+                cast.ToLookup(row => row.MovieId, row => row.ActorName));
         }
-        catch
+        catch (DbException)
         {
-            return [];
+            // Database chưa chạy migration MovieDetails (--init-db): vẫn trả danh mục phim.
+            var none = Array.Empty<(string Id, string Value)>().ToLookup(row => row.Id, row => row.Value);
+            return new(none, none);
         }
     }
 
@@ -105,8 +101,8 @@ public sealed class CatalogService(CineBookDbContext db, TicketPricing pricing)
         var movies = await db.Movies.AsNoTracking().Where(movie => movie.Status == "NowShowing" && db.Showtimes.Any(s =>
             s.MovieId == movie.Id && s.Auditorium!.CinemaId == id && s.EndTimeUtc > now))
             .OrderBy(movie => movie.Title).ToListAsync(ct);
-        var castLookup = await LoadCastLookupAsync(ct);
-        return movies.Select(m => MapMovie(m, castLookup));
+        var related = await LoadDetailsAsync(ct);
+        return movies.Select(m => MapMovie(m, related));
     }
 
     public async Task<IEnumerable<object>> ShowtimesAsync(string? movieId, string? cinemaId, DateTime? date, bool upcoming, CancellationToken ct)
@@ -132,12 +128,11 @@ public sealed class CatalogService(CineBookDbContext db, TicketPricing pricing)
         Map(await db.Showtimes.AsNoTracking().Include(s => s.Auditorium).SingleOrDefaultAsync(s => s.Id == id, ct)
             ?? throw new ServiceException(404, "Suất chiếu không tồn tại."));
 
-    private static object MapMovie(Movie movie, IReadOnlyDictionary<string, string[]> castLookup)
+    private static object MapMovie(Movie movie, MovieDetails related)
     {
         var details = DemoMovieDetails.GetValueOrDefault(movie.Id);
-        var cast = castLookup.TryGetValue(movie.Id, out var dbCast) && dbCast.Length > 0
-            ? dbCast
-            : (details?.Cast ?? []);
+        var genres = related.Genres[movie.Id].ToArray();
+        var cast = related.Cast[movie.Id].ToArray();
 
         return new
         {
@@ -155,8 +150,8 @@ public sealed class CatalogService(CineBookDbContext db, TicketPricing pricing)
             movie.IsHot,
             movie.Description,
             movie.Director,
-            Genres = details?.Genres ?? ["Tình cảm"],
-            Cast = cast,
+            Genres = genres.Length > 0 ? genres : details?.Genres ?? [],
+            Cast = cast.Length > 0 ? cast : details?.Cast ?? [],
             PlaceholderColorHex = details?.PlaceholderColorHex ?? "#800020"
         };
     }
