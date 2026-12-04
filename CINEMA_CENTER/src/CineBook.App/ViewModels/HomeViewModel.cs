@@ -97,7 +97,7 @@ public partial class HomeViewModel : ViewModelBase
         {
             var hot = await _movies.GetHotAsync(_page.Token);
             if (_page.IsCancellationRequested) return;
-            foreach (var m in hot.Where(m => m.Status == MovieStatus.NowShowing).Take(4)) HeroMovies.Add(m);
+            foreach (var m in hot.Where(m => m.Status == MovieStatus.NowShowing).Take(10)) HeroMovies.Add(m);
             for (int i = 0; i < HeroMovies.Count; i++) HeroDots.Add(new HeroDot { Index = i });
             ShowHero(0);
             _heroTimer.Start(); // tự chuyển slide sau 6 giây

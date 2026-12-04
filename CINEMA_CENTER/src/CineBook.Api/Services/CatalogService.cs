@@ -155,7 +155,7 @@ public sealed class CatalogService(CineBookDbContext db, TicketPricing pricing)
             movie.IsHot,
             movie.Description,
             movie.Director,
-            Genres = details?.Genres ?? ["Tình cảm"],
+            Genres = ExtraGenres.GetValueOrDefault(movie.Id) ?? details?.Genres ?? ["Tình cảm"],
             Cast = cast,
             PlaceholderColorHex = details?.PlaceholderColorHex ?? "#800020"
         };
@@ -172,5 +172,16 @@ public sealed class CatalogService(CineBookDbContext db, TicketPricing pricing)
         showtime.Format,
         showtime.Language,
         BasePrice = pricing.BasePrice(showtime)
+    };
+    private static readonly IReadOnlyDictionary<string, string[]> ExtraGenres = new Dictionary<string, string[]>
+    {
+        ["m14"] = ["Tình cảm", "Hài"],
+        ["m15"] = ["Hoạt hình", "Gia đình", "Phiêu lưu"],
+        ["m16"] = ["Hoạt hình", "Hài", "Phiêu lưu"],
+        ["m17"] = ["Hoạt hình"],
+        ["m18"] = ["Hoạt hình", "Hồi hộp"],
+        ["m19"] = ["Hoạt hình", "Phiêu lưu"],
+        ["m20"] = ["Kinh dị"],
+        ["m21"] = ["Siêu anh hùng","Hài"]
     };
 }
