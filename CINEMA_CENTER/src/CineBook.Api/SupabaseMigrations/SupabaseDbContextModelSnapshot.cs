@@ -293,6 +293,17 @@ namespace CineBook.Api.SupabaseMigrations
                     b.ToTable("ExternalLogins", "cinebook");
                 });
 
+            modelBuilder.Entity("CineBook.Api.Data.Genre", b =>
+                {
+                    b.Property<string>("Name")
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)");
+
+                    b.HasKey("Name");
+
+                    b.ToTable("Genres", "cinebook");
+                });
+
             modelBuilder.Entity("CineBook.Api.Data.Movie", b =>
                 {
                     b.Property<string>("Id")
@@ -350,6 +361,41 @@ namespace CineBook.Api.SupabaseMigrations
                     b.HasKey("Id");
 
                     b.ToTable("Movies", "cinebook");
+                });
+
+            modelBuilder.Entity("CineBook.Api.Data.MovieCast", b =>
+                {
+                    b.Property<string>("MovieId")
+                        .HasMaxLength(128)
+                        .HasColumnType("character varying(128)");
+
+                    b.Property<string>("ActorName")
+                        .HasMaxLength(200)
+                        .HasColumnType("character varying(200)");
+
+                    b.Property<int>("SortOrder")
+                        .HasColumnType("integer");
+
+                    b.HasKey("MovieId", "ActorName");
+
+                    b.ToTable("MovieCast", "cinebook");
+                });
+
+            modelBuilder.Entity("CineBook.Api.Data.MovieGenre", b =>
+                {
+                    b.Property<string>("MovieId")
+                        .HasMaxLength(128)
+                        .HasColumnType("character varying(128)");
+
+                    b.Property<string>("Genre")
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)");
+
+                    b.HasKey("MovieId", "Genre");
+
+                    b.HasIndex("Genre");
+
+                    b.ToTable("MovieGenres", "cinebook");
                 });
 
             modelBuilder.Entity("CineBook.Api.Data.Seat", b =>
@@ -671,6 +717,30 @@ namespace CineBook.Api.SupabaseMigrations
                         .IsRequired();
 
                     b.Navigation("User");
+                });
+
+            modelBuilder.Entity("CineBook.Api.Data.MovieCast", b =>
+                {
+                    b.HasOne("CineBook.Api.Data.Movie", null)
+                        .WithMany()
+                        .HasForeignKey("MovieId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("CineBook.Api.Data.MovieGenre", b =>
+                {
+                    b.HasOne("CineBook.Api.Data.Genre", null)
+                        .WithMany()
+                        .HasForeignKey("Genre")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.HasOne("CineBook.Api.Data.Movie", null)
+                        .WithMany()
+                        .HasForeignKey("MovieId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
                 });
 
             modelBuilder.Entity("CineBook.Api.Data.SeatHoldSeat", b =>

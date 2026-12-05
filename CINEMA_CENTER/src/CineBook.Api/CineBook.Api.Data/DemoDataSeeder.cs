@@ -47,8 +47,31 @@ internal static class DemoDataSeeder
         await AddMissingAsync(db.Combos, combos, combo => combo.Id, ct);
         await AddMissingAsync(db.Auditoriums, auditoriums, room => room.Id, ct);
         await AddMissingAsync(db.Seats, auditoriums.SelectMany(BuildSeats), seat => seat.Id, ct);
+        await AddMovieDetailsAsync(db, ct);
         await AddShowtimesAsync(db, CinemaToday(), ct);
         await db.SaveChangesAsync(ct);
+    }
+
+    private static async Task AddMovieDetailsAsync(CineBookDbContext db, CancellationToken ct)
+    {
+        var withGenres = (await db.MovieGenres.Select(row => row.MovieId).Distinct().ToListAsync(ct))
+            .ToHashSet(StringComparer.OrdinalIgnoreCase);
+        var withCast = (await db.MovieCast.Select(row => row.MovieId).Distinct().ToListAsync(ct))
+            .ToHashSet(StringComparer.OrdinalIgnoreCase);
+        var genres = (await db.Genres.Select(row => row.Name).ToListAsync(ct))
+            .ToHashSet(StringComparer.OrdinalIgnoreCase);
+        foreach (var movie in MockData.Movies)
+        {
+            if (!withGenres.Contains(movie.Id))
+                foreach (var name in movie.Genres.Distinct(StringComparer.OrdinalIgnoreCase))
+                {
+                    if (genres.Add(name)) db.Genres.Add(new Genre { Name = name });
+                    db.MovieGenres.Add(new MovieGenre { MovieId = movie.Id, Genre = name });
+                }
+            if (!withCast.Contains(movie.Id))
+                db.MovieCast.AddRange(movie.Cast.Distinct(StringComparer.OrdinalIgnoreCase)
+                    .Select((actor, index) => new MovieCast { MovieId = movie.Id, ActorName = actor, SortOrder = index + 1 }));
+        }
     }
 
     internal static DateOnly CinemaToday() => DateOnly.FromDateTime(DateTimeOffset.UtcNow.ToOffset(MockData.VnOffset).Date);

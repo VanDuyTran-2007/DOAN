@@ -10,8 +10,12 @@ public sealed class CatalogService(CineBookDbContext db, TicketPricing pricing)
     private static readonly IReadOnlyDictionary<string, Models.Movie> DemoMovieDetails =
         MockData.Movies.ToDictionary(movie => movie.Id);
 
-    public async Task<IEnumerable<object>> MoviesAsync(CancellationToken ct) =>
-        (await db.Movies.AsNoTracking().ToListAsync(ct)).Select(MapMovie);
+    public async Task<IEnumerable<object>> MoviesAsync(CancellationToken ct)
+    {
+        var movies = await db.Movies.AsNoTracking().ToListAsync(ct);
+        var castLookup = await LoadCastLookupAsync(ct);
+        return movies.Select(m => MapMovie(m, castLookup));
+    }
 
     public Task<List<Brand>> BrandsAsync(CancellationToken ct) =>
         db.Brands.AsNoTracking().ToListAsync(ct);
@@ -50,7 +54,16 @@ public sealed class CatalogService(CineBookDbContext db, TicketPricing pricing)
         var cinemas = await db.Cinemas.AsNoTracking().Include(c => c.Brand).Where(c => ids.Contains(c.Id)).ToListAsync(ct);
         return cinemas.OrderBy(c => distances[c.Id]).Select(c => new
         {
-            c.Id, c.BrandId, c.Name, c.Address, c.City, c.District, c.Latitude, c.Longitude, c.Brand, DistanceKm = distances[c.Id]
+            c.Id,
+            c.BrandId,
+            c.Name,
+            c.Address,
+            c.City,
+            c.District,
+            c.Latitude,
+            c.Longitude,
+            c.Brand,
+            DistanceKm = distances[c.Id]
         });
     }
 
@@ -60,14 +73,40 @@ public sealed class CatalogService(CineBookDbContext db, TicketPricing pricing)
         public double DistanceKm { get; set; }
     }
 
+    private sealed class MovieCastRow
+    {
+        public string MovieId { get; set; } = "";
+        public string ActorName { get; set; } = "";
+    }
+
+    private async Task<Dictionary<string, string[]>> LoadCastLookupAsync(CancellationToken ct)
+    {
+        try
+        {
+            var rows = await db.Database
+                .SqlQueryRaw<MovieCastRow>("SELECT MovieId, ActorName FROM MovieCast")
+                .ToListAsync(ct);
+
+            return rows
+                .GroupBy(r => r.MovieId)
+                .ToDictionary(g => g.Key, g => g.Select(x => x.ActorName).ToArray());
+        }
+        catch
+        {
+            return [];
+        }
+    }
+
     public async Task<IEnumerable<object>> MoviesAtCinemaAsync(string id, CancellationToken ct)
     {
         if (!await db.Cinemas.AnyAsync(c => c.Id == id, ct))
             throw new ServiceException(404, "Không tìm thấy rạp.");
         var now = DateTime.UtcNow;
-        return (await db.Movies.AsNoTracking().Where(movie => movie.Status == "NowShowing" && db.Showtimes.Any(s =>
+        var movies = await db.Movies.AsNoTracking().Where(movie => movie.Status == "NowShowing" && db.Showtimes.Any(s =>
             s.MovieId == movie.Id && s.Auditorium!.CinemaId == id && s.EndTimeUtc > now))
-            .OrderBy(movie => movie.Title).ToListAsync(ct)).Select(MapMovie);
+            .OrderBy(movie => movie.Title).ToListAsync(ct);
+        var castLookup = await LoadCastLookupAsync(ct);
+        return movies.Select(m => MapMovie(m, castLookup));
     }
 
     public async Task<IEnumerable<object>> ShowtimesAsync(string? movieId, string? cinemaId, DateTime? date, bool upcoming, CancellationToken ct)
@@ -93,25 +132,59 @@ public sealed class CatalogService(CineBookDbContext db, TicketPricing pricing)
         Map(await db.Showtimes.AsNoTracking().Include(s => s.Auditorium).SingleOrDefaultAsync(s => s.Id == id, ct)
             ?? throw new ServiceException(404, "Suất chiếu không tồn tại."));
 
-    private static object MapMovie(Movie movie)
+    private static object MapMovie(Movie movie, IReadOnlyDictionary<string, string[]> castLookup)
     {
-        // The database schema predates these display fields for the bundled demo films.
         var details = DemoMovieDetails.GetValueOrDefault(movie.Id);
+        var cast = castLookup.TryGetValue(movie.Id, out var dbCast) && dbCast.Length > 0
+            ? dbCast
+            : (details?.Cast ?? []);
+
         return new
         {
-            movie.Id, movie.Title, movie.OriginalTitle, movie.PosterUrl, movie.BackdropUrl,
+            movie.Id,
+            movie.Title,
+            movie.OriginalTitle,
+            movie.PosterUrl,
+            movie.BackdropUrl,
             TrailerUrl = string.IsNullOrWhiteSpace(movie.TrailerUrl) ? details?.TrailerUrl ?? "" : movie.TrailerUrl,
-            movie.DurationMinutes, movie.AgeRating, movie.ReleaseDate, movie.Rating, movie.Status, movie.IsHot,
-            movie.Description, movie.Director, Genres = details?.Genres ?? [], Cast = details?.Cast ?? [],
+            movie.DurationMinutes,
+            movie.AgeRating,
+            movie.ReleaseDate,
+            movie.Rating,
+            movie.Status,
+            movie.IsHot,
+            movie.Description,
+            movie.Director,
+            Genres = ExtraGenres.GetValueOrDefault(movie.Id) ?? details?.Genres ?? ["Tình cảm"],
+            Cast = cast,
             PlaceholderColorHex = details?.PlaceholderColorHex ?? "#800020"
         };
     }
 
     private object Map(Showtime showtime) => new
     {
-        showtime.Id, showtime.MovieId, CinemaId = showtime.Auditorium?.CinemaId ?? "",
-        showtime.AuditoriumId, AuditoriumName = showtime.Auditorium?.Name ?? "",
+        showtime.Id,
+        showtime.MovieId,
+        CinemaId = showtime.Auditorium?.CinemaId ?? "",
+        showtime.AuditoriumId,
+        AuditoriumName = showtime.Auditorium?.Name ?? "",
         StartTime = new DateTimeOffset(DateTime.SpecifyKind(showtime.StartTimeUtc, DateTimeKind.Utc)).ToOffset(TimeSpan.FromHours(7)),
-        showtime.Format, showtime.Language, BasePrice = pricing.BasePrice(showtime)
+        showtime.Format,
+        showtime.Language,
+        BasePrice = pricing.BasePrice(showtime)
+    };
+    private static readonly IReadOnlyDictionary<string, string[]> ExtraGenres = new Dictionary<string, string[]>
+    {
+        ["m14"] = ["Tình cảm", "Hài"],
+        ["m15"] = ["Hoạt hình", "Gia đình", "Phiêu lưu"],
+        ["m16"] = ["Hoạt hình", "Hài", "Phiêu lưu"],
+        ["m17"] = ["Hoạt hình"],
+        ["m18"] = ["Hoạt hình", "Hồi hộp"],
+        ["m19"] = ["Hoạt hình", "Phiêu lưu"],
+        ["m20"] = ["Kinh dị"],
+        ["m21"] = ["Siêu anh hùng","Hài"],
+        ["m22"] = ["Hoạt hình","Giải trí"],
+        ["m23"] = ["Hài", "Phiêu lưu", "Hành động"],
+        ["m24"] = ["Hoạt hình", "Giải trí","Hài"],
     };
 }

@@ -87,6 +87,13 @@ public static class MockData
         M("m10", "Đám Cưới Bất Đắc Dĩ", "Reluctant Wedding", "Reluctant Wedding.jpg", ["Hài", "Tình cảm"], 104, AgeRating.T13, 17, 0, MovieStatus.ComingSoon, false, "#C98A3C", "Nguyễn Thảo Vy", ["Trúc Anh", "Khôi Nguyên"], "Hai kẻ thù không đội trời chung bị gia đình ép làm đám cưới giả để cứu công ty."),
         M("m11", "Tiếng Gọi Từ Vực Sâu", "Call from the Deep", "Call From The Deep.jpg", ["Kinh dị", "Hồi hộp"], 111, AgeRating.T18, 24, 0, MovieStatus.ComingSoon, true, "#10303F", "Phạm Thu Hà", ["Lan Phương", "Quang Huy"], "Đội thợ lặn nhận được tín hiệu cầu cứu từ một con tàu đã chìm hàng chục năm."),
         M("m12", "Siêu Nhân Nhí", "Little Heroes", "Little Heroes.jpg", ["Hoạt hình", "Hài"], 90, AgeRating.P, 31, 0, MovieStatus.ComingSoon, false, "#D1563A", "Lê Anh Tuấn", ["Lồng tiếng: Bảo Nam"], "Biệt đội siêu nhân tí hon bảo vệ khu phố trước kế hoạch của giáo sư Bụi."),
+        M("m13", "Trại Giam Hạnh Phúc", "Trại Giam Hạnh Phúc", "trai-giam-hanh-phuc.jpg", ["Hài", "Gia đình", "Tâm lý"], 127, AgeRating.T16, -13, 0, MovieStatus.NowShowing, false, "#526875", "Trung Lùn", ["Tuấn Trần", "Ma Ran Đô", "Lương Thế Thành", "Sally Hồng Anh", "Khuyến Dương"], "Phúc, một giáo viên hiền lành, phải vào tù để cứu em gái. Trong tù, anh dần giúp những người xung quanh thay đổi."),
+        M("m14", "Bắt Cá Ba Tay", "Bắt Cá Ba Tay", "BC3T.jpg", ["Tình cảm", "Hài"], 119, AgeRating.T16, 0, 0, MovieStatus.NowShowing, true, "#C2527A", "Đạo diễn", ["Thúy Ngân", "Steven Nguyễn", "Ngô Kiến Huy", "Otis"], "Một lời cầu duyên, ba chàng trai và một đống rắc rối!"),
+        M("m16", "Kiến Lé Phiêu Lưu Ké", "Arnie", "arnie.jpg", ["Hoạt hình", "Hài", "Phiêu lưu"], 85, AgeRating.P, 0, 0, MovieStatus.NowShowing, true, "#5A1818", "Đạo diễn", [], "Chuyến phiêu lưu hài hước của chú kiến lé."),
+        M("m17", "Pororo: Giải Cứu Lâu Đài Bánh Kẹo LT (P)", "Pororo: Sweet Castle Adventure", "pororo.jpg", ["Hoạt hình"], 67, AgeRating.P, 7, 0, MovieStatus.NowShowing, true, "#1D4ED8", "Chun Yoo-rim", [], "Hành trình giải cứu ông già Noel tại vương quốc bánh kẹo."),
+        M("m18", "Thám Tử Lừng Danh Conan: Vụ Án Mạng Số 30 PĐ (T13)", "Detective Conan: The 30th Case", "conan-ultra.jpg", ["Hoạt hình", "Hồi hộp"], 93, AgeRating.T13, 35, 0, MovieStatus.NowShowing, true, "#0F172A", "Nobuharu Kamanaka", ["Minami Takayama", "Akemi Okamura"], "Vụ án mạng và tiền giả tại Cục In ấn Tiền tệ Nhật Bản."),
+        M("m19", "Ma Mút Con Vượt Kỷ Băng Hà (P)", "Fluffy: The Little Mammoth", "ma-mut.jpg", ["Hoạt hình", "Phiêu lưu"], 73, AgeRating.P, -14, 0, MovieStatus.NowShowing, true, "#0369A1", "Aleksander Voitinskiy", [], "Hành trình tìm mẹ đầy gian nan của chú ma mút con Fluffy."),
+        M("m20", "Kumanthong: Quỷ Thắp Nhang (T18)", "Kumanthong: Midnight Incense", "kumanthong.jpg", ["Kinh dị"], 103, AgeRating.T18, -7, 0, MovieStatus.NowShowing, true, "#18181B", "Kapper Worarit Ninklom", ["Zinzeer Satida Sripromma", "P Ekkapop Tata", "Ryu Ingkarat Damrongsakkul"], "Nghi lễ thắp hương lúc 00:00 mỗi ngày để giữ mạng sống.")
     ];
 
     public static readonly IReadOnlyList<GeoLocation> Cities =
@@ -106,7 +113,7 @@ public static class MockData
     ];
 
     public static readonly IReadOnlyList<string> Genres =
-        ["Hành động", "Kinh dị", "Hoạt hình", "Tình cảm", "Hài", "Hình sự", "Giả tưởng", "Phiêu lưu", "Gia đình", "Thể thao", "Hồi hộp"];
+        ["Hành động", "Kinh dị","Siêu anh hùng ", "Hoạt hình", "Tình cảm", "Hài", "Hình sự", "Giả tưởng", "Phiêu lưu", "Gia đình", "Thể thao", "Hồi hộp","Giải trí"];
 
     /// <summary>Hash ổn định giữa các lần chạy (string.GetHashCode của .NET bị random hoá).</summary>
     public static int StableHash(string s)
