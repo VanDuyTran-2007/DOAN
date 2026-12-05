@@ -113,7 +113,7 @@ public static class MockData
     ];
 
     public static readonly IReadOnlyList<string> Genres =
-        ["Hành động", "Kinh dị","Siêu anh hùng ", "Hoạt hình", "Tình cảm", "Hài", "Hình sự", "Giả tưởng", "Phiêu lưu", "Gia đình", "Thể thao", "Hồi hộp"];
+        ["Hành động", "Kinh dị","Siêu anh hùng ", "Hoạt hình", "Tình cảm", "Hài", "Hình sự", "Giả tưởng", "Phiêu lưu", "Gia đình", "Thể thao", "Hồi hộp","Giải trí"];
 
     /// <summary>Hash ổn định giữa các lần chạy (string.GetHashCode của .NET bị random hoá).</summary>
     public static int StableHash(string s)

@@ -16,6 +16,7 @@
     <Resource Include="Assets\Brands\*.png" />
     <!-- Be Vietnam Pro (SIL Open Font License 1.1) -->
     <Resource Include="Assets\Fonts\*.ttf" />
+    <None Remove="poster\anribir.jpg" />
     <None Remove="poster\arnie.jpg" />
     <None Remove="poster\Call From The Deep.jpg" />
     <None Remove="poster\City of Shadows.jpg" />
@@ -23,6 +24,7 @@
     <None Remove="poster\Dragon Empire.jpg" />
     <None Remove="poster\Forgotten Land.jpg" />
     <None Remove="poster\hexed.jpg" />
+    <None Remove="poster\jumanji-poster.jpg" />
     <None Remove="poster\kamen.jpg" />
     <None Remove="poster\Last Lap.jpg" />
     <None Remove="poster\Little Heroes.jpg" />
@@ -36,6 +38,13 @@
     <None Remove="poster\The Cat Who Sought The Sea.jpg" />
     <None Remove="poster\The Old House.jpg" />
     <None Remove="poster\trai-giam-hanh-phuc.jpg" />
+    <None Remove="poster\wildwood.jpg" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <Resource Include="poster\anribir.jpg" />
+    <Resource Include="poster\jumanji-poster.jpg" />
+    <Resource Include="poster\wildwood.jpg" />
   </ItemGroup>
 
   <ItemGroup>

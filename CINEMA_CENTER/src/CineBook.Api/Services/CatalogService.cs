@@ -182,6 +182,9 @@ public sealed class CatalogService(CineBookDbContext db, TicketPricing pricing)
         ["m18"] = ["Hoạt hình", "Hồi hộp"],
         ["m19"] = ["Hoạt hình", "Phiêu lưu"],
         ["m20"] = ["Kinh dị"],
-        ["m21"] = ["Siêu anh hùng","Hài"]
+        ["m21"] = ["Siêu anh hùng","Hài"],
+        ["m22"] = ["Hoạt hình","Giải trí"],
+        ["m23"] = ["Hài", "Phiêu lưu", "Hành động"],
+        ["m24"] = ["Hoạt hình", "Giải trí","Hài"],
     };
 }
