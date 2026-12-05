@@ -1,0 +1,66 @@
+<Application x:Class="CineBook.App"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:conv="clr-namespace:CineBook.Converters"
+             xmlns:vm="clr-namespace:CineBook.ViewModels"
+             xmlns:views="clr-namespace:CineBook.Views">
+    <!-- Không dùng StartupUri: cửa sổ được tạo qua DI trong App.xaml.cs -->
+    <Application.Resources>
+        <ResourceDictionary>
+            <ResourceDictionary.MergedDictionaries>
+                <ResourceDictionary Source="Themes/Colors.xaml" />
+                <ResourceDictionary Source="Themes/Icons.xaml" />
+                <ResourceDictionary Source="Themes/Typography.xaml" />
+                <ResourceDictionary Source="Themes/Controls.xaml" />
+                <ResourceDictionary Source="Themes/FormStyles.xaml" />
+            </ResourceDictionary.MergedDictionaries>
+
+            <!-- Converter dùng chung -->
+            <BooleanToVisibilityConverter x:Key="BoolToVis" />
+            <conv:InverseBoolToVisibilityConverter x:Key="InvBoolToVis" />
+            <conv:InverseBoolConverter x:Key="InvBool" />
+            <conv:NullToCollapsedConverter x:Key="NullToCollapsed" />
+            <conv:NullToVisibleConverter x:Key="NullToVisible" />
+            <conv:EqualsConverter x:Key="Equals" />
+            <conv:HexToBrushConverter x:Key="HexToBrush" />
+            <conv:MoneyConverter x:Key="Money" />
+            <conv:ScoreTextConverter x:Key="ScoreText" />
+            <conv:RatingWidthConverter x:Key="RatingWidth" />
+            <conv:ToTextConverter x:Key="ToText" />
+            <conv:CountToVisibilityConverter x:Key="CountToVis" />
+            <conv:PosterBrushConverter x:Key="PosterBrush" />
+            <conv:BackdropBrushConverter x:Key="BackdropBrush" />
+            <conv:FirstLetterConverter x:Key="FirstLetter" />
+            <conv:ShowtimeSelectedConverter x:Key="ShowtimeSelected" />
+            <conv:SameValueConverter x:Key="SameValue" />
+
+            <!-- Map ViewModel → View. Mỗi giai đoạn bổ sung thêm DataTemplate ở đây. -->
+            <DataTemplate DataType="{x:Type vm:HomeViewModel}"><views:HomeView /></DataTemplate>
+            <DataTemplate DataType="{x:Type vm:AuthViewModel}"><views:AuthView /></DataTemplate>
+            <DataTemplate DataType="{x:Type vm:MyTicketsViewModel}"><views:MyTicketsView /></DataTemplate>
+            <DataTemplate DataType="{x:Type vm:AccountViewModel}"><views:AccountView /></DataTemplate>
+            <DataTemplate DataType="{x:Type vm:BookingViewModel}"><views:BookingView /></DataTemplate>
+            <DataTemplate DataType="{x:Type vm:CategoriesViewModel}"><views:CategoriesView /></DataTemplate>
+            <DataTemplate DataType="{x:Type vm:CinemasViewModel}"><views:CinemasView /></DataTemplate>
+            <DataTemplate DataType="{x:Type vm:MovieDetailViewModel}"><views:MovieDetailView /></DataTemplate>
+            <ControlTemplate x:Key="SocialAuthOptions" TargetType="ContentControl">
+                <StackPanel>
+                    <Grid Margin="0,18">
+                        <Border Height="1" Background="{StaticResource NavyBorder}" VerticalAlignment="Center" />
+                        <TextBlock Text="hoặc" Style="{StaticResource TextCaption}" HorizontalAlignment="Center" Padding="10,0" Background="Transparent" />
+                    </Grid>
+                    <UniformGrid Columns="2">
+                        <Button Content="Google" Style="{StaticResource SecondaryButton}" Margin="0,0,5,0" Command="{Binding SocialCommand}" CommandParameter="Google"
+                                IsEnabled="{Binding IsBusy, Converter={StaticResource InvBool}}" />
+                        <Button Content="Facebook" Style="{StaticResource SecondaryButton}" Margin="5,0,0,0" Command="{Binding SocialCommand}" CommandParameter="Facebook"
+                                IsEnabled="{Binding IsBusy, Converter={StaticResource InvBool}}" />
+                    </UniformGrid>
+                    <StackPanel Margin="0,8,0,0" Visibility="{Binding SocialCommand.IsRunning, Converter={StaticResource BoolToVis}}">
+                        <TextBlock Text="Hoàn tất đăng nhập trong trình duyệt." Style="{StaticResource TextCaption}" />
+                        <Button Content="Hủy" Command="{Binding SocialCancelCommand}" Style="{StaticResource LinkButton}" HorizontalAlignment="Left" />
+                    </StackPanel>
+                </StackPanel>
+            </ControlTemplate>
+        </ResourceDictionary>
+    </Application.Resources>
+</Application>

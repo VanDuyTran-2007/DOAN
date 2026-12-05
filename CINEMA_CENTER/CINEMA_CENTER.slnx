@@ -1,0 +1,9 @@
+<Solution>
+  <Folder Name="/docs/">
+    <File Path="docs/BACKEND_NOTES.md" />
+    <File Path="README.md" />
+  </Folder>
+  <Folder Name="/Solution Items/" />
+  <Project Path="src/CineBook.Api/CineBook.Api.csproj" />
+  <Project Path="src/CineBook.App/CineBook.App.csproj" />
+</Solution>

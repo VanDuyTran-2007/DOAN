@@ -1,0 +1,22 @@
+<UserControl x:Class="CineBook.Controls.AgeBadge"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             x:Name="Root" HorizontalAlignment="Left" VerticalAlignment="Top">
+    <!-- Nhãn tuổi (P, K, T13, T16, T18): một ô cao 22px. Chỉ T18 dùng nền đỏ, các mức khác viền xám. -->
+    <Border Height="22" MinWidth="30" CornerRadius="6" BorderThickness="1" SnapsToDevicePixels="True">
+        <Border.Style>
+            <Style TargetType="Border">
+                <Setter Property="Background" Value="#CC0E0F13" />
+                <Setter Property="BorderBrush" Value="{StaticResource TextMuted}" />
+                <Style.Triggers>
+                    <DataTrigger Binding="{Binding Code, ElementName=Root, Converter={StaticResource ToText}}" Value="T18">
+                        <Setter Property="Background" Value="{StaticResource Burgundy}" />
+                        <Setter Property="BorderBrush" Value="{StaticResource Burgundy}" />
+                    </DataTrigger>
+                </Style.Triggers>
+            </Style>
+        </Border.Style>
+        <TextBlock Text="{Binding Code, ElementName=Root}" FontSize="12" FontWeight="Bold" Foreground="{StaticResource TextPrimary}"
+                   HorizontalAlignment="Center" VerticalAlignment="Center" Margin="6,0" />
+    </Border>
+</UserControl>

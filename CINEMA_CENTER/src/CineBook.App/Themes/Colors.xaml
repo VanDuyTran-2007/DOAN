@@ -1,0 +1,48 @@
+<ResourceDictionary xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+                    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+
+    <!-- Màu (Color) – hậu tố "Color". Tên key "Navy*/Burgundy*" giữ từ bảng cũ để các màn hình không vỡ:
+         Navy* nay là nền than trung tính, Burgundy* là màu đỏ hành động duy nhất, AccentGold chỉ dùng cho điểm sao. -->
+    <Color x:Key="NavyDarkestColor">#0E0F13</Color>
+    <Color x:Key="NavyDarkColor">#121317</Color>
+    <Color x:Key="NavySurfaceColor">#16171C</Color>
+    <Color x:Key="NavyBorderColor">#2A2B33</Color>
+    <Color x:Key="BurgundyColor">#D7263D</Color>
+    <Color x:Key="BurgundyHoverColor">#BF1F35</Color>
+    <Color x:Key="BurgundyDarkColor">#9E182B</Color>
+    <Color x:Key="AccentGoldColor">#E8B04B</Color>
+    <Color x:Key="TextPrimaryColor">#F4F3F1</Color>
+    <Color x:Key="TextSecondaryColor">#B4B3B8</Color>
+    <Color x:Key="TextMutedColor">#8E8D94</Color>
+    <Color x:Key="SuccessColor">#2FB67C</Color>
+    <Color x:Key="ErrorColor">#E5484D</Color>
+
+    <SolidColorBrush x:Key="NavyDarkest" Color="{StaticResource NavyDarkestColor}" />
+    <SolidColorBrush x:Key="NavyDark" Color="{StaticResource NavyDarkColor}" />
+    <SolidColorBrush x:Key="NavySurface" Color="{StaticResource NavySurfaceColor}" />
+    <SolidColorBrush x:Key="NavyBorder" Color="{StaticResource NavyBorderColor}" />
+    <SolidColorBrush x:Key="Burgundy" Color="{StaticResource BurgundyColor}" />
+    <SolidColorBrush x:Key="BurgundyHover" Color="{StaticResource BurgundyHoverColor}" />
+    <SolidColorBrush x:Key="BurgundyDark" Color="{StaticResource BurgundyDarkColor}" />
+    <SolidColorBrush x:Key="AccentGold" Color="{StaticResource AccentGoldColor}" />
+    <SolidColorBrush x:Key="TextPrimary" Color="{StaticResource TextPrimaryColor}" />
+    <SolidColorBrush x:Key="TextSecondary" Color="{StaticResource TextSecondaryColor}" />
+    <SolidColorBrush x:Key="TextMuted" Color="{StaticResource TextMutedColor}" />
+    <SolidColorBrush x:Key="Success" Color="{StaticResource SuccessColor}" />
+    <SolidColorBrush x:Key="Error" Color="{StaticResource ErrorColor}" />
+    <!-- Viền khi điều hướng bằng bàn phím: trung tính, không tranh với đỏ/vàng -->
+    <SolidColorBrush x:Key="FocusRing" Color="{StaticResource TextPrimaryColor}" />
+
+    <!-- Màu trong suốt dùng cho overlay / kính mờ -->
+    <SolidColorBrush x:Key="GlassFill" Color="#E616171C" />
+    <SolidColorBrush x:Key="GlassBorder" Color="#FFFFFF" Opacity="0.15" />
+    <SolidColorBrush x:Key="ScrimBrush" Color="#000000" Opacity="0.55" />
+
+    <!-- Giữ tên key cũ để các control không vỡ; nay là màu đặc, không còn gradient -->
+    <SolidColorBrush x:Key="BrandGradient" Color="{StaticResource BurgundyColor}" />
+
+    <!-- Bo góc thống nhất -->
+    <CornerRadius x:Key="RadiusCard">14</CornerRadius>
+    <CornerRadius x:Key="RadiusInput">10</CornerRadius>
+    <CornerRadius x:Key="RadiusPill">999</CornerRadius>
+</ResourceDictionary>
