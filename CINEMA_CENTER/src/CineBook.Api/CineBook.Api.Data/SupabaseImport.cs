@@ -29,6 +29,9 @@ internal static class SupabaseImport
         await CopyAsync(source.Cinemas, target.Cinemas);
         await CopyAsync(source.Auditoriums, target.Auditoriums);
         await CopyAsync(source.Movies, target.Movies);
+        await CopyAsync(source.Genres, target.Genres);
+        await CopyAsync(source.MovieGenres, target.MovieGenres);
+        await CopyAsync(source.MovieCast, target.MovieCast);
         await CopyAsync(source.Showtimes, target.Showtimes, row =>
         {
             row.StartTimeUtc = AsUtc(row.StartTimeUtc);

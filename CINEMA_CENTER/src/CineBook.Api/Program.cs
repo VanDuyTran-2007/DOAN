@@ -5,7 +5,6 @@ using Microsoft.AspNetCore.Authentication;
 using Microsoft.AspNetCore.Authentication.Cookies;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.EntityFrameworkCore;
-using Microsoft.EntityFrameworkCore.Diagnostics;
 using Npgsql;
 using System.Diagnostics;
 using System.Security.Claims;
@@ -134,8 +133,7 @@ public class Program
         {
             builder.Services.AddDbContext<CineBookDbContext>((provider, options) =>
             {
-                options.UseSqlServer(sqlServer)
-                       .ConfigureWarnings(w => w.Ignore(RelationalEventId.PendingModelChangesWarning));
+                options.UseSqlServer(sqlServer);
                 ConfigureSeeding(provider, options);
             });
         }
@@ -163,9 +161,7 @@ public class Program
             await using var scope = initializationApp.Services.CreateAsyncScope();
             var db = scope.ServiceProvider.GetRequiredService<CineBookDbContext>();
             await db.Database.MigrateAsync();
-            await db.Movies.ExecuteUpdateAsync(s => s.SetProperty(m => m.Status, "ComingSoon"));
-            await db.Showtimes.ExecuteDeleteAsync();
-            Console.WriteLine("Đã cập nhật schema và chuyển toàn bộ phim sang ComingSoon.");
+            Console.WriteLine("Đã cập nhật schema và dữ liệu demo CineBook.");
             return;
         }
         if (string.IsNullOrWhiteSpace(renderHost))
