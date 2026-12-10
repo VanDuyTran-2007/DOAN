@@ -93,7 +93,7 @@ public static class MockData
         M("m17", "Pororo: Giải Cứu Lâu Đài Bánh Kẹo LT (P)", "Pororo: Sweet Castle Adventure", "pororo.jpg", ["Hoạt hình"], 67, AgeRating.P, 7, 0, MovieStatus.NowShowing, true, "#1D4ED8", "Chun Yoo-rim", [], "Hành trình giải cứu ông già Noel tại vương quốc bánh kẹo."),
         M("m18", "Thám Tử Lừng Danh Conan: Vụ Án Mạng Số 30 PĐ (T13)", "Detective Conan: The 30th Case", "conan-ultra.jpg", ["Hoạt hình", "Hồi hộp"], 93, AgeRating.T13, 35, 0, MovieStatus.NowShowing, true, "#0F172A", "Nobuharu Kamanaka", ["Minami Takayama", "Akemi Okamura"], "Vụ án mạng và tiền giả tại Cục In ấn Tiền tệ Nhật Bản."),
         M("m19", "Ma Mút Con Vượt Kỷ Băng Hà (P)", "Fluffy: The Little Mammoth", "ma-mut.jpg", ["Hoạt hình", "Phiêu lưu"], 73, AgeRating.P, -14, 0, MovieStatus.NowShowing, true, "#0369A1", "Aleksander Voitinskiy", [], "Hành trình tìm mẹ đầy gian nan của chú ma mút con Fluffy."),
-        M("m20", "Kumanthong: Quỷ Thắp Nhang (T18)", "Kumanthong: Midnight Incense", "kumanthong.jpg", ["Kinh dị"], 103, AgeRating.T18, -7, 0, MovieStatus.NowShowing, true, "#18181B", "Kapper Worarit Ninklom", ["Zinzeer Satida Sripromma", "P Ekkapop Tata", "Ryu Ingkarat Damrongsakkul"], "Nghi lễ thắp hương lúc 00:00 mỗi ngày để giữ mạng sống.")
+        M("m20", "Kumanthong: Quỷ Thắp Nhang (T18)", "Kumanthong: Midnight Incense", "quy-thap-nhang.jpg", ["Kinh dị"], 103, AgeRating.T18, -7, 0, MovieStatus.NowShowing, true, "#18181B", "Kapper Worarit Ninklom", ["Zinzeer Satida Sripromma", "P Ekkapop Tata", "Ryu Ingkarat Damrongsakkul"], "Nghi lễ thắp hương lúc 00:00 mỗi ngày để giữ mạng sống.")
     ];
 
     public static readonly IReadOnlyList<GeoLocation> Cities =
@@ -113,7 +113,7 @@ public static class MockData
     ];
 
     public static readonly IReadOnlyList<string> Genres =
-        ["Hành động", "Kinh dị","Siêu anh hùng ", "Hoạt hình", "Tình cảm", "Hài", "Hình sự", "Giả tưởng", "Phiêu lưu", "Gia đình", "Thể thao", "Hồi hộp","Giải trí"];
+        ["Hành động", "Kinh dị","Siêu anh hùng", "Hoạt hình", "Tình cảm", "Hài", "Hình sự", "Giả tưởng", "Phiêu lưu", "Gia đình", "Thể thao", "Hồi hộp", "Giải trí", "Tâm lý"];
 
     /// <summary>Hash ổn định giữa các lần chạy (string.GetHashCode của .NET bị random hoá).</summary>
     public static int StableHash(string s)

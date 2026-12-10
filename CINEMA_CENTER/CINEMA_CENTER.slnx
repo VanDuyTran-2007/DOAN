@@ -4,6 +4,10 @@
     <File Path="README.md" />
   </Folder>
   <Folder Name="/Solution Items/" />
+  <Folder Name="/tests/">
+    <Project Path="tests/CineBook.Api.Tests/CineBook.Api.Tests.csproj" />
+    <Project Path="tests/CineBook.App.Tests/CineBook.App.Tests.csproj" />
+  </Folder>
   <Project Path="src/CineBook.Api/CineBook.Api.csproj" />
   <Project Path="src/CineBook.App/CineBook.App.csproj" />
 </Solution>
