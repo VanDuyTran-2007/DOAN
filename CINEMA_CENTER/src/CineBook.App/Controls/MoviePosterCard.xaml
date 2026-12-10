@@ -32,7 +32,7 @@
                 <ctl:AgeBadge Code="{Binding AgeRating}" HorizontalAlignment="Left" VerticalAlignment="Top" Margin="8" />
 
                 <Border BorderThickness="2" BorderBrush="{StaticResource FocusRing}" CornerRadius="10" IsHitTestVisible="False"
-                        Visibility="{Binding IsKeyboardFocused, ElementName=Root, Converter={StaticResource BoolToVis}}" />
+                        Visibility="{Binding Path=(ctl:KeyboardFocus.ShowRing), ElementName=Root, Converter={StaticResource BoolToVis}}" />
             </Grid>
 
             <!-- Tên phim tối đa 2 dòng; chiều cao cố định để các thẻ trong hàng thẳng nhau -->
