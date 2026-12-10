@@ -13,8 +13,9 @@
                     <!-- Navy đặc ở bên phải (chỗ panel) → trong suốt dần sang trái -->
                     <LinearGradientBrush StartPoint="1,0.5" EndPoint="0,0.5">
                         <GradientStop Color="#F20E0F13" Offset="0" />
-                        <GradientStop Color="#CC0E0F13" Offset="0.55" />
-                        <GradientStop Color="#B30E0F13" Offset="1" />
+                        <GradientStop Color="#B30E0F13" Offset="0.45" />
+                        <GradientStop Color="#660E0F13" Offset="0.75" />
+                        <GradientStop Color="#800E0F13" Offset="1" />
                     </LinearGradientBrush>
                 </Rectangle.Fill>
             </Rectangle>

@@ -46,9 +46,17 @@ public partial class AuthViewModel : ViewModelBase
     {
         _bookingToResume = parameter as BookingArgs;
         SelectedTab = parameter is AuthTab.SignUp ? 1 : 0;
-        try { WallMovies = await _movies.GetNowShowingAsync(); }
+        try
+        {
+            var showing = await _movies.GetNowShowingAsync();
+            var coming = await _movies.GetComingSoonAsync();
+            WallMovies = Enumerable.Range(0, Math.Max(showing.Count, coming.Count))
+                .SelectMany(i => showing.Skip(i).Take(1).Concat(coming.Skip(i).Take(1)))
+                .ToList();
+        }
         catch { /* Không có phim: nền chỉ còn gradient */ }
     }
+
     partial void OnSelectedTabChanged(int value) => ServerError = null;
 
     public override void OnNavigatedFrom() => SocialCommand.Cancel();

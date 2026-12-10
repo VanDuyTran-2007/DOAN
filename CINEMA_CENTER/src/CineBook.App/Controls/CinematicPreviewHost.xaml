@@ -30,7 +30,7 @@
                                             </Border>
                                             <ControlTemplate.Triggers>
                                                 <Trigger Property="IsMouseOver" Value="True"><Setter TargetName="Bd" Property="Background" Value="#14FFFFFF" /></Trigger>
-                                                <Trigger Property="IsKeyboardFocused" Value="True"><Setter TargetName="Bd" Property="BorderBrush" Value="{StaticResource FocusRing}" /></Trigger>
+                                                <Trigger Property="ctl:KeyboardFocus.ShowRing" Value="True"><Setter TargetName="Bd" Property="BorderBrush" Value="{StaticResource FocusRing}" /></Trigger>
                                             </ControlTemplate.Triggers>
                                         </ControlTemplate>
                                     </Button.Template>
