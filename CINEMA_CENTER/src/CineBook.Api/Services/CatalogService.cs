@@ -1,3 +1,4 @@
+using System.Data.Common;
 using CineBook.Api.Data;
 using CineBook.Services;
 using CineBook.Services.Mock;
@@ -13,8 +14,7 @@ public sealed class CatalogService(CineBookDbContext db, TicketPricing pricing)
     public async Task<IEnumerable<object>> MoviesAsync(CancellationToken ct)
     {
         var movies = await db.Movies.AsNoTracking().ToListAsync(ct);
-        var castLookup = await LoadCastLookupAsync(ct);
-        return movies.Select(m => MapMovie(m, castLookup));
+        return await MapMoviesAsync(movies, ct);
     }
 
     public Task<List<Brand>> BrandsAsync(CancellationToken ct) =>
@@ -73,25 +73,49 @@ public sealed class CatalogService(CineBookDbContext db, TicketPricing pricing)
         public double DistanceKm { get; set; }
     }
 
-    private sealed class MovieCastRow
+    private async Task<IEnumerable<object>> MapMoviesAsync(IReadOnlyList<Movie> movies, CancellationToken ct)
     {
-        public string MovieId { get; set; } = "";
-        public string ActorName { get; set; } = "";
+        if (movies.Count == 0) return [];
+        var movieIds = movies.Select(m => m.Id).ToArray();
+        var genresLookup = await LoadGenresLookupAsync(movieIds, ct);
+        var castLookup = await LoadCastLookupAsync(movieIds, ct);
+        return movies.Select(m => MapMovie(m, genresLookup, castLookup));
     }
 
-    private async Task<Dictionary<string, string[]>> LoadCastLookupAsync(CancellationToken ct)
+    private async Task<Dictionary<string, string[]>> LoadGenresLookupAsync(string[] movieIds, CancellationToken ct)
     {
         try
         {
-            var rows = await db.Database
-                .SqlQueryRaw<MovieCastRow>("SELECT MovieId, ActorName FROM MovieCast")
+            var rows = await db.MovieGenres.AsNoTracking()
+                .Where(r => movieIds.Contains(r.MovieId))
+                .OrderBy(r => r.Genre)
+                .ToListAsync(ct);
+
+            return rows
+                .GroupBy(r => r.MovieId)
+                .ToDictionary(g => g.Key, g => g.Select(x => x.Genre).ToArray());
+        }
+        catch (DbException)
+        {
+            return [];
+        }
+    }
+
+    private async Task<Dictionary<string, string[]>> LoadCastLookupAsync(string[] movieIds, CancellationToken ct)
+    {
+        try
+        {
+            var rows = await db.MovieCast.AsNoTracking()
+                .Where(r => movieIds.Contains(r.MovieId))
+                .OrderBy(r => r.SortOrder)
+                .ThenBy(r => r.ActorName)
                 .ToListAsync(ct);
 
             return rows
                 .GroupBy(r => r.MovieId)
                 .ToDictionary(g => g.Key, g => g.Select(x => x.ActorName).ToArray());
         }
-        catch
+        catch (DbException)
         {
             return [];
         }
@@ -105,8 +129,7 @@ public sealed class CatalogService(CineBookDbContext db, TicketPricing pricing)
         var movies = await db.Movies.AsNoTracking().Where(movie => movie.Status == "NowShowing" && db.Showtimes.Any(s =>
             s.MovieId == movie.Id && s.Auditorium!.CinemaId == id && s.EndTimeUtc > now))
             .OrderBy(movie => movie.Title).ToListAsync(ct);
-        var castLookup = await LoadCastLookupAsync(ct);
-        return movies.Select(m => MapMovie(m, castLookup));
+        return await MapMoviesAsync(movies, ct);
     }
 
     public async Task<IEnumerable<object>> ShowtimesAsync(string? movieId, string? cinemaId, DateTime? date, bool upcoming, CancellationToken ct)
@@ -132,12 +155,18 @@ public sealed class CatalogService(CineBookDbContext db, TicketPricing pricing)
         Map(await db.Showtimes.AsNoTracking().Include(s => s.Auditorium).SingleOrDefaultAsync(s => s.Id == id, ct)
             ?? throw new ServiceException(404, "Suất chiếu không tồn tại."));
 
-    private static object MapMovie(Movie movie, IReadOnlyDictionary<string, string[]> castLookup)
+    private static object MapMovie(
+        Movie movie,
+        IReadOnlyDictionary<string, string[]> genresLookup,
+        IReadOnlyDictionary<string, string[]> castLookup)
     {
         var details = DemoMovieDetails.GetValueOrDefault(movie.Id);
+        var genres = genresLookup.TryGetValue(movie.Id, out var dbGenres) && dbGenres.Length > 0
+            ? dbGenres
+            : ExtraGenres.GetValueOrDefault(movie.Id) ?? details?.Genres ?? ["Tình cảm"];
         var cast = castLookup.TryGetValue(movie.Id, out var dbCast) && dbCast.Length > 0
             ? dbCast
-            : (details?.Cast ?? []);
+            : ExtraCast.GetValueOrDefault(movie.Id) ?? details?.Cast ?? [];
 
         return new
         {
@@ -155,7 +184,7 @@ public sealed class CatalogService(CineBookDbContext db, TicketPricing pricing)
             movie.IsHot,
             movie.Description,
             movie.Director,
-            Genres = ExtraGenres.GetValueOrDefault(movie.Id) ?? details?.Genres ?? ["Tình cảm"],
+            Genres = genres,
             Cast = cast,
             PlaceholderColorHex = details?.PlaceholderColorHex ?? "#800020"
         };
@@ -175,16 +204,33 @@ public sealed class CatalogService(CineBookDbContext db, TicketPricing pricing)
     };
     private static readonly IReadOnlyDictionary<string, string[]> ExtraGenres = new Dictionary<string, string[]>
     {
+        ["m13"] = ["Hài", "Gia đình", "Tâm lý"],
         ["m14"] = ["Tình cảm", "Hài"],
-        ["m15"] = ["Hoạt hình", "Gia đình", "Phiêu lưu"],
+        ["m15"] = ["Hoạt hình", "Giả tưởng", "Gia đình", "Phiêu lưu"],
         ["m16"] = ["Hoạt hình", "Hài", "Phiêu lưu"],
-        ["m17"] = ["Hoạt hình"],
-        ["m18"] = ["Hoạt hình", "Hồi hộp"],
-        ["m19"] = ["Hoạt hình", "Phiêu lưu"],
+        ["m17"] = ["Hoạt hình", "Gia đình", "Phiêu lưu"],
+        ["m18"] = ["Hoạt hình", "Bí ẩn", "Hồi hộp"],
+        ["m19"] = ["Hoạt hình", "Phiêu lưu", "Gia đình"],
         ["m20"] = ["Kinh dị"],
-        ["m21"] = ["Siêu anh hùng","Hài"],
-        ["m22"] = ["Hoạt hình","Giải trí"],
-        ["m23"] = ["Hài", "Phiêu lưu", "Hành động"],
-        ["m24"] = ["Hoạt hình", "Giải trí","Hài"],
+        ["m21"] = ["Hành động", "Khoa học viễn tưởng", "Siêu anh hùng"],
+        ["m22"] = ["Hoạt hình", "Giả tưởng", "Phiêu lưu"],
+        ["m23"] = ["Hành động", "Phiêu lưu", "Hài"],
+        ["m24"] = ["Hoạt hình", "Hài", "Gia đình"],
+    };
+
+    private static readonly IReadOnlyDictionary<string, string[]> ExtraCast = new Dictionary<string, string[]>
+    {
+        ["m13"] = ["Tuấn Trần", "Ma Ran Đô", "Lương Thế Thành", "Sally Hồng Anh", "Khuyến Dương"],
+        ["m14"] = ["Thúy Ngân", "Steven Nguyễn", "Ngô Kiến Huy", "Otis"],
+        ["m15"] = ["Hailee Steinfeld", "Rashida Jones", "Jodie Foster", "Walton Goggins"],
+        ["m16"] = ["Nguyễn Anh Tú", "Nguyễn Đình Thanh Tâm", "Trần Khánh Hoàng"],
+        ["m17"] = ["Lee Sun", "Ham Su-jeong"],
+        ["m18"] = ["Minami Takayama", "Wakana Yamazaki", "Rikiya Koyama", "Akemi Okamura"],
+        ["m19"] = ["Sergey Burunov", "Timofei Tribuntsev", "Regina Todorenko"],
+        ["m20"] = ["Zinzeer Satida Sripromma", "P Ekkapop Tata", "Ryu Ingkarat Damrongsakkul"],
+        ["m21"] = ["Ryutaro Imai", "Kohei Nagata", "Maho Horiguchi", "Yuki Furukawa"],
+        ["m22"] = ["Peyton Elizabeth Lee", "Jacob Tremblay", "Carey Mulligan", "Mahershala Ali", "Angela Bassett"],
+        ["m23"] = ["Dwayne Johnson", "Jack Black", "Kevin Hart", "Karen Gillan"],
+        ["m24"] = ["Jason Sudeikis", "Josh Gad", "Rachel Bloom", "Danny McBride"],
     };
 }
