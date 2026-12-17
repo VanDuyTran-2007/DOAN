@@ -17,8 +17,11 @@
                        AutomationProperties.Name="QR mở hóa đơn thanh toán mô phỏng" />
                 <TextBlock Text="Đang chờ thanh toán" Style="{StaticResource TextCaption}"
                            HorizontalAlignment="Center" Margin="0,10,0,0" />
+                <Button Command="{Binding ConfirmDemoPaymentCommand}" Content="Xác nhận thanh toán demo"
+                        Style="{StaticResource PrimaryButton}" Margin="0,12,0,0" HorizontalAlignment="Center" />
                 <Button Command="{Binding OpenDemoCheckoutCommand}" Content="Mở hóa đơn trên máy này"
-                        Style="{StaticResource SecondaryButton}" Margin="0,12,0,0" HorizontalAlignment="Center" />
+                        Visibility="{Binding CanOpenCheckoutUrl, Converter={StaticResource BoolToVis}}"
+                        Style="{StaticResource SecondaryButton}" Margin="0,6,0,0" HorizontalAlignment="Center" />
                 <Button Command="{Binding RenewDemoCheckoutCommand}" Content="Tạo lại mã QR"
                         Style="{StaticResource SecondaryButton}" Margin="0,6,0,0" HorizontalAlignment="Center" />
             </StackPanel>

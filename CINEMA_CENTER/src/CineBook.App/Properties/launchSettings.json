@@ -1,14 +1,13 @@
 {
   "profiles": {
-    "Shared": {
-      "commandName": "Project",
-      "environmentVariables": {
-        "CineBook__UseSharedApi": "true",
-        "CineBook__SharedApiBaseUrl": "https://doan-ifri.onrender.com/"
-      }
+    "Supabase": {
+      "commandName": "Project"
     },
     "Local": {
-      "commandName": "Project"
+      "commandName": "Project",
+      "environmentVariables": {
+        "CineBook__UseLocalApi": "true"
+      }
     }
   }
 }
