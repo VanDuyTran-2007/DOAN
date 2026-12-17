@@ -1,11 +1,11 @@
 [
   {
-    "Name": "CineBook - API Chung",
+    "Name": "CineBook - Supabase",
     "Projects": [
       {
         "Path": "src\\CineBook.App\\CineBook.App.csproj",
         "Action": "Start",
-        "DebugTarget": "Shared"
+        "DebugTarget": "Supabase"
       }
     ]
   },
