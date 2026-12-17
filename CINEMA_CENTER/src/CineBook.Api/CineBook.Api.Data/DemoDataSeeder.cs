@@ -9,8 +9,8 @@ internal static class DemoDataSeeder
 {
     private const int AuditoriumCount = 3;
     private const int TotalColumns = 15;
-    private const int ScheduleDays = 7;
-    private static readonly int[] ShowtimeSlots = [0, 2, 4, 6];
+    private const int DefaultWeeksAhead = 2;
+    private static readonly TimeOnly[] WeeklySlots = [new(9, 30), new(12, 30), new(15, 30), new(18, 30), new(21, 30)];
     private static readonly int[] CoupleSeatColumns = [1, 3, 5, 9, 11, 13];
 
     internal static async Task SeedAsync(CineBookDbContext db, CancellationToken ct)
@@ -48,6 +48,7 @@ internal static class DemoDataSeeder
         await AddMissingAsync(db.Auditoriums, auditoriums, room => room.Id, ct);
         await AddMissingAsync(db.Seats, auditoriums.SelectMany(BuildSeats), seat => seat.Id, ct);
         await AddMovieDetailsAsync(db, ct);
+        await db.SaveChangesAsync(ct);
         await AddShowtimesAsync(db, CinemaToday(), ct);
         await db.SaveChangesAsync(ct);
     }
@@ -76,16 +77,40 @@ internal static class DemoDataSeeder
 
     internal static DateOnly CinemaToday() => DateOnly.FromDateTime(DateTimeOffset.UtcNow.ToOffset(MockData.VnOffset).Date);
 
-    internal static async Task AddShowtimesAsync(CineBookDbContext db, DateOnly today, CancellationToken ct)
+    internal static DateOnly WeekMonday(DateOnly date) => date.AddDays(-(((int)date.DayOfWeek + 6) % 7));
+
+    internal static async Task<int> AddShowtimesAsync(
+        CineBookDbContext db, DateOnly today, CancellationToken ct, int weeksAhead = DefaultWeeksAhead)
     {
-        var start = new DateTimeOffset(today.ToDateTime(TimeOnly.MinValue), MockData.VnOffset).UtcDateTime;
-        var end = start.AddDays(ScheduleDays);
+        var monday = WeekMonday(today);
+        var totalDays = Math.Max(weeksAhead, 1) * 7;
+        var start = new DateTimeOffset(monday.ToDateTime(TimeOnly.MinValue), MockData.VnOffset).UtcDateTime;
+        var end = start.AddDays(totalDays);
+
+        var movies = (await db.Movies.AsNoTracking()
+            .Where(m => m.Status == "NowShowing")
+            .ToListAsync(ct))
+            .OrderBy(m => m.Id.Length)
+            .ThenBy(m => m.Id, StringComparer.Ordinal)
+            .ToArray();
+        if (movies.Length == 0) return 0;
+
+        var roomsByCinema = (await db.Auditoriums.AsNoTracking()
+            .ToListAsync(ct))
+            .GroupBy(a => a.CinemaId, StringComparer.Ordinal)
+            .OrderBy(g => g.Key, StringComparer.Ordinal)
+            .Select(g => g.OrderBy(a => a.Id, StringComparer.Ordinal).ToArray())
+            .ToArray();
+        if (roomsByCinema.Length == 0) return 0;
+
         var existing = await db.Showtimes.AsNoTracking()
             .Where(s => s.StartTimeUtc < end && s.EndTimeUtc > start).ToListAsync(ct);
         var byRoom = existing.ToLookup(s => s.AuditoriumId)
             .ToDictionary(group => group.Key, group => group.ToList());
         var ids = existing.Select(s => s.Id).ToHashSet(StringComparer.Ordinal);
-        foreach (var candidate in BuildShowtimes(today))
+
+        var added = 0;
+        foreach (var candidate in BuildWeeklyShowtimes(monday, totalDays, movies, roomsByCinema))
         {
             if (!ids.Add(candidate.Id)) continue;
             if (!byRoom.TryGetValue(candidate.AuditoriumId, out var schedule))
@@ -94,7 +119,9 @@ internal static class DemoDataSeeder
                 continue;
             schedule.Add(candidate);
             db.Showtimes.Add(candidate);
+            added++;
         }
+        return added;
     }
 
     private static IEnumerable<Seat> BuildSeats(Auditorium room)
@@ -125,27 +152,53 @@ internal static class DemoDataSeeder
         }
     }
 
-    private static IEnumerable<Showtime> BuildShowtimes(DateOnly today)
+    private static IEnumerable<Showtime> BuildWeeklyShowtimes(
+        DateOnly monday, int totalDays, Movie[] movies, Auditorium[][] roomsByCinema)
     {
-        foreach (var cinema in MockData.Cinemas)
+        for (int cinemaIdx = 0; cinemaIdx < roomsByCinema.Length; cinemaIdx++)
         {
-            var movies = MockData.Movies.Where(movie => movie.Status == MovieStatus.NowShowing &&
-                MockData.IsScreening(movie.Id, cinema.Id)).ToArray();
-            for (var day = today; day < today.AddDays(ScheduleDays); day = day.AddDays(1))
+            var rooms = roomsByCinema[cinemaIdx];
+            for (int dayOffset = 0; dayOffset < totalDays; dayOffset++)
             {
-                // Khoảng cách giữa các khung giờ đủ cho cả phim dài nhất trong bộ dữ liệu demo.
-                foreach (var (slot, index) in ShowtimeSlots.Select((slot, index) => (slot, index)))
+                var day = monday.AddDays(dayOffset);
+                var dow = (dayOffset % 7) + 1; // 1 = Thứ 2 .. 7 = Chủ Nhật (lặp lại theo tuần)
+                for (int slotIdx = 0; slotIdx < WeeklySlots.Length; slotIdx++)
                 {
-                    for (int room = 0; room < Math.Min(AuditoriumCount, movies.Length); room++)
+                    var startUtc = new DateTimeOffset(day.ToDateTime(WeeklySlots[slotIdx]), MockData.VnOffset).UtcDateTime;
+                    for (int roomIdx = 0; roomIdx < rooms.Length; roomIdx++)
                     {
-                        var movie = movies[(day.DayNumber + index * AuditoriumCount + room) % movies.Length];
-                        var showtime = MockData.BuildShowtime(movie.Id, cinema.Id, day.ToDateTime(TimeOnly.MinValue), slot);
-                        var startUtc = showtime.StartTime.UtcDateTime;
+                        var movieIdx = (cinemaIdx + (dow - 1) * WeeklySlots.Length + slotIdx * rooms.Length + roomIdx) % movies.Length;
+                        var movie = movies[movieIdx];
+                        var duration = Math.Max(movie.DurationMinutes > 0 ? movie.DurationMinutes : 110, 60);
+                        var format = ((movieIdx + slotIdx + roomIdx) % 10) switch
+                        {
+                            0 => "IMAX",
+                            1 => "FourDX",
+                            2 or 3 => "ThreeD",
+                            _ => "TwoD"
+                        };
+                        var language = movie.Title.Contains("LT", StringComparison.OrdinalIgnoreCase) || (movieIdx + slotIdx) % 3 == 0
+                            ? "Dubbed"
+                            : "Subtitled";
+                        var basePrice = format switch
+                        {
+                            "IMAX" => 150_000m,
+                            "FourDX" => 170_000m,
+                            "ThreeD" => 120_000m,
+                            _ => 85_000m
+                        } + (dow is 6 or 7 ? 10_000m : 0m);
+
+                        var room = rooms[roomIdx];
                         yield return new Showtime
                         {
-                            Id = showtime.Id, MovieId = movie.Id, AuditoriumId = $"{cinema.Id}-r{room + 1}",
-                            StartTimeUtc = startUtc, EndTimeUtc = startUtc.AddMinutes(movie.DurationMinutes),
-                            Format = showtime.Format.ToString(), Language = showtime.Language.ToString(), BasePrice = showtime.BasePrice
+                            Id = $"st|{movie.Id}|{room.Id}|{day:yyyyMMdd}|s{slotIdx}",
+                            MovieId = movie.Id,
+                            AuditoriumId = room.Id,
+                            StartTimeUtc = startUtc,
+                            EndTimeUtc = startUtc.AddMinutes(duration),
+                            Format = format,
+                            Language = language,
+                            BasePrice = basePrice
                         };
                     }
                 }

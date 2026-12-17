@@ -31,14 +31,27 @@ internal sealed class DemoScheduleWorker(IServiceScopeFactory scopes, ILogger<De
             return;
 
         var today = DemoDataSeeder.CinemaToday();
-        var startOfDay = new DateTimeOffset(today.ToDateTime(TimeOnly.MinValue), MockData.VnOffset).UtcDateTime;
+        var monday = DemoDataSeeder.WeekMonday(today);
+        var nextSundayUtc = new DateTimeOffset(monday.AddDays(13).ToDateTime(TimeOnly.MinValue), MockData.VnOffset).UtcDateTime;
+        var nowShowingIds = await db.Movies.AsNoTracking()
+            .Where(m => m.Status == "NowShowing")
+            .Select(m => m.Id)
+            .ToListAsync(ct);
+        if (nowShowingIds.Count == 0) return;
+
+        var coveredCount = await db.Showtimes.AsNoTracking()
+            .Where(s => s.StartTimeUtc >= nextSundayUtc && nowShowingIds.Contains(s.MovieId))
+            .Select(s => s.MovieId)
+            .Distinct()
+            .CountAsync(ct);
+        if (coveredCount >= nowShowingIds.Count) return;
+
         await using var transaction = await db.Database.BeginTransactionAsync(System.Data.IsolationLevel.Serializable, ct);
-        if (!await db.Showtimes.AnyAsync(showtime => showtime.StartTimeUtc >= startOfDay && showtime.Id.StartsWith("st|"), ct)
-            && await db.Movies.AnyAsync(movie => movie.Id == "m01", ct))
+        var added = await DemoDataSeeder.AddShowtimesAsync(db, today, ct);
+        if (added > 0)
         {
-            await DemoDataSeeder.AddShowtimesAsync(db, today, ct);
             await db.SaveChangesAsync(ct);
-            logger.LogInformation("Đã bổ sung lịch chiếu demo cho 7 ngày từ {Day}.", today);
+            logger.LogInformation("Đã bổ sung {Count} suất chiếu lặp lại T2-CN từ tuần {Monday}.", added, monday);
         }
         await transaction.CommitAsync(ct);
     }
