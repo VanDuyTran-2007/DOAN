@@ -78,7 +78,10 @@ public partial class App : Application
             services.AddSingleton<IMovieService>(provider => provider.GetRequiredService<SupabaseCatalogService>());
             services.AddSingleton<ICinemaService>(provider => provider.GetRequiredService<SupabaseCatalogService>());
             services.AddSingleton<IShowtimeService>(provider => provider.GetRequiredService<SupabaseCatalogService>());
-            services.AddSingleton<SupabaseReservationService>();
+            var checkoutUrl = context.Configuration["CineBook:DemoCheckoutPageUrl"];
+            services.AddSingleton(provider => string.IsNullOrWhiteSpace(checkoutUrl)
+                ? new SupabaseReservationService(provider.GetRequiredService<SupabaseTransport>())
+                : new SupabaseReservationService(provider.GetRequiredService<SupabaseTransport>(), checkoutUrl.Trim()));
             services.AddSingleton<ISeatService>(provider => provider.GetRequiredService<SupabaseReservationService>());
             services.AddSingleton<IBookingService>(provider => provider.GetRequiredService<SupabaseReservationService>());
             services.AddSingleton<SupabaseAccountService>();

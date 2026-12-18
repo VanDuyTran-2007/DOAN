@@ -5,8 +5,11 @@ using CineBook.Services.Interfaces;
 
 namespace CineBook.Services;
 
-public sealed class SupabaseReservationService(SupabaseTransport supabase) : ISeatService, IBookingService
+public sealed class SupabaseReservationService(
+    SupabaseTransport supabase,
+    string checkoutPageUrl = "https://vanduytran-2007.github.io/DOAN/CINEMA_CENTER/docs/demo-checkout.html") : ISeatService, IBookingService
 {
+    private sealed record CheckoutTokenResponse(string Token, DateTimeOffset ExpiresAt, decimal TotalAmount, string Code);
     public Task<SeatMap> GetSeatMapAsync(string id, CancellationToken ct = default) =>
         supabase.RpcAsync<SeatMap>("cinebook_seat_map", new { p_showtime_id = id }, ct);
 
@@ -45,12 +48,13 @@ public sealed class SupabaseReservationService(SupabaseTransport supabase) : ISe
 
     public async Task<DemoCheckoutLink> CreateDemoCheckoutAsync(string id, CancellationToken ct = default)
     {
-        var booking = await GetBookingAsync(id, ct);
+        var res = await supabase.RpcAsync<CheckoutTokenResponse>("cinebook_create_checkout_token",
+            new { p_session_token = RequireToken(), p_booking_id = id }, ct);
         return new DemoCheckoutLink(
-            $"CINEBOOK-PAY:{booking.Code}:{booking.TotalAmount:0}",
-            DateTimeOffset.UtcNow.AddMinutes(10),
-            booking.TotalAmount,
-            booking.Code);
+            $"{checkoutPageUrl}?token={Uri.EscapeDataString(res.Token)}",
+            res.ExpiresAt,
+            res.TotalAmount,
+            res.Code);
     }
 
     public Task<PaymentResult> ConfirmPaymentAsync(string id, PaymentMethod method, CancellationToken ct = default) =>
