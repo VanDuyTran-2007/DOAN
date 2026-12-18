@@ -116,12 +116,10 @@ public partial class BookingViewModel : ViewModelBase
     };
     public bool IsPayStep => CurrentStep == 4;
     public bool HasPaymentQr => PaymentQr is not null;
-    public bool CanOpenCheckoutUrl => Uri.TryCreate(_checkoutUrl, UriKind.Absolute, out var uri) && uri.Scheme is "http" or "https";
 
     partial void OnPaymentQrChanged(BitmapSource? value)
     {
         OnPropertyChanged(nameof(HasPaymentQr));
-        OnPropertyChanged(nameof(CanOpenCheckoutUrl));
         RefreshState();
     }
 
@@ -657,32 +655,9 @@ public partial class BookingViewModel : ViewModelBase
     [RelayCommand]
     private void OpenDemoCheckout()
     {
-        if (!CanOpenCheckoutUrl || _checkoutUrl is not { } url) return;
+        if (_checkoutUrl is not { } url) return;
         try { Process.Start(new ProcessStartInfo(url) { UseShellExecute = true }); }
         catch (System.ComponentModel.Win32Exception) { PaymentError = "Không mở được trình duyệt. Hãy quét mã QR."; }
-    }
-
-    [RelayCommand]
-    private async Task ConfirmDemoPaymentAsync()
-    {
-        if (IsBusy || _pendingBooking is not { } pending) return;
-        IsBusy = true; PaymentError = null;
-        try
-        {
-            var result = await _bookings.ConfirmPaymentAsync(pending.Id, PaymentMethod.Momo, _page.Token);
-            if (!_isActive || _pendingBooking?.Id != pending.Id) return;
-            if (result.Success && result.Booking is { } paid)
-                ApplyPaymentStatus(paid);
-            else
-                PaymentError = result.Error ?? "Không thể xác nhận thanh toán.";
-        }
-        catch (CineBookApiException ex) when (ex.StatusCode == System.Net.HttpStatusCode.Unauthorized)
-        {
-            if (_isActive) _nav.NavigateTo<AuthViewModel>(AuthTab.SignIn);
-        }
-        catch (OperationCanceledException) when (_page.IsCancellationRequested) { }
-        catch (Exception ex) { if (_isActive) PaymentError = ex.Message; }
-        finally { IsBusy = false; RefreshState(); }
     }
 
     [RelayCommand]
