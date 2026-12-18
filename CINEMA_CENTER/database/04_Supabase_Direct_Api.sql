@@ -22,6 +22,11 @@ revoke all on all tables in schema cinebook from public, anon, authenticated;
 revoke all on all sequences in schema cinebook from public, anon, authenticated;
 revoke all on all functions in schema cinebook from public, anon, authenticated;
 
+-- Index tối ưu hiệu năng tra cứu phiên đăng nhập và suất chiếu.
+create unique index if not exists "UX_DesktopSessions_RefreshHash" on cinebook."DesktopSessions" ("RefreshHash");
+create index if not exists "IX_Showtimes_MovieId_StartTimeUtc" on cinebook."Showtimes" ("MovieId", "StartTimeUtc");
+create index if not exists "IX_Showtimes_StartTimeUtc_Format" on cinebook."Showtimes" ("StartTimeUtc", "Format");
+
 -- 2) Các hàm nội bộ trong schema cinebook (không mở ra Data API).
 
 create or replace function cinebook._showtime_price(
@@ -508,6 +513,18 @@ as $$
     );
 $$;
 
+create or replace function public.cinebook_movie_ids_by_format(p_format text) returns jsonb
+language sql
+stable
+security definer
+set search_path = cinebook, pg_catalog
+as $$
+  select coalesce(jsonb_agg(distinct s."MovieId" order by s."MovieId"), '[]'::jsonb)
+  from cinebook."Showtimes" s
+  where s."StartTimeUtc" > now()
+    and s."Format" = p_format;
+$$;
+
 create or replace function public.cinebook_showtime(p_showtime_id text) returns jsonb
 language sql
 stable
@@ -651,6 +668,9 @@ begin
   end if;
   if coalesce(length(p_password), 0) < 6 then
     return jsonb_build_object('success', false, 'error', 'Mật khẩu phải có ít nhất 6 ký tự.');
+  end if;
+  if p_birth_date is not null and p_birth_date > current_date then
+    return jsonb_build_object('success', false, 'error', 'Ngày sinh không hợp lệ.');
   end if;
 
   if exists (select 1 from cinebook."Users" where lower("Email") = v_email) then
@@ -1006,6 +1026,8 @@ declare
   v_showtime cinebook."Showtimes"%rowtype;
   v_seat_count int;
   v_valid_count int;
+  v_occupied_ids text[];
+  v_gap_label text;
   v_expires timestamptz;
   v_hold_id text;
 begin
@@ -1041,15 +1063,46 @@ begin
   -- Dọn các lượt giữ ghế đã hết hạn của suất chiếu này
   delete from cinebook."SeatHolds" where "ShowtimeId" = p_showtime_id and "ExpiresAtUtc" <= now();
 
-  if exists (
-    select 1 from cinebook."BookingSeats"
-    where "ShowtimeId" = p_showtime_id and "IsActive" and "SeatId" = any(p_seat_ids)
-  ) or exists (
-    select 1 from cinebook."SeatHoldSeats" shs
+  select coalesce(array_agg(distinct sid), '{}'::text[]) into v_occupied_ids
+  from (
+    select bs."SeatId" as sid from cinebook."BookingSeats" bs
+    where bs."ShowtimeId" = p_showtime_id and bs."IsActive"
+    union all
+    select shs."SeatId" as sid from cinebook."SeatHoldSeats" shs
     join cinebook."SeatHolds" sh on sh."HoldId" = shs."HoldId"
-    where shs."ShowtimeId" = p_showtime_id and sh."ExpiresAtUtc" > now() and shs."SeatId" = any(p_seat_ids)
-  ) then
+    where shs."ShowtimeId" = p_showtime_id and sh."ExpiresAtUtc" > now()
+  ) occ;
+
+  if p_seat_ids && v_occupied_ids then
     raise exception 'CONFLICT: Một hoặc nhiều ghế đã được giữ hoặc đặt.' using errcode = '23505';
+  end if;
+
+  select gap_label into v_gap_label
+  from (
+    select
+      st."Row" || st."Number"::text as gap_label,
+      st."GridColumn" as col,
+      st."ColumnSpan" as span,
+      (not st."IsAvailable" or st."Id" = any(p_seat_ids) or st."Id" = any(v_occupied_ids)) as is_taken,
+      lag(st."GridColumn" + st."ColumnSpan") over (partition by st."Row" order by st."GridColumn") as prev_end,
+      lead(st."GridColumn") over (partition by st."Row" order by st."GridColumn") as next_start,
+      lag(not st."IsAvailable" or st."Id" = any(p_seat_ids) or st."Id" = any(v_occupied_ids)) over (partition by st."Row" order by st."GridColumn") as prev_taken,
+      lead(not st."IsAvailable" or st."Id" = any(p_seat_ids) or st."Id" = any(v_occupied_ids)) over (partition by st."Row" order by st."GridColumn") as next_taken,
+      lag(st."Id" = any(p_seat_ids)) over (partition by st."Row" order by st."GridColumn") as prev_sel,
+      lead(st."Id" = any(p_seat_ids)) over (partition by st."Row" order by st."GridColumn") as next_sel
+    from cinebook."Seats" st
+    where st."AuditoriumId" = v_showtime."AuditoriumId"
+  ) g
+  where not g.is_taken
+    and g.prev_end = g.col
+    and g.col + g.span = g.next_start
+    and coalesce(g.prev_taken, false)
+    and coalesce(g.next_taken, false)
+    and (coalesce(g.prev_sel, false) or coalesce(g.next_sel, false))
+  limit 1;
+
+  if v_gap_label is not null then
+    raise exception 'BAD_REQUEST: Không để trống một ghế lẻ (%).', v_gap_label using errcode = '22023';
   end if;
 
   v_expires := least(now() + interval '10 minutes', v_showtime."StartTimeUtc");
@@ -1112,6 +1165,8 @@ declare
   v_total numeric := 0;
   v_held_count int;
   v_req_count int;
+  v_combo_req_count int := 0;
+  v_combo_valid_count int := 0;
 begin
   if p_hold_id is null or trim(p_hold_id) = '' or p_seat_ids is null or array_length(p_seat_ids, 1) < 1 or array_length(p_seat_ids, 1) > 8 then
     raise exception 'BAD_REQUEST: Thông tin đặt vé không hợp lệ.' using errcode = '22023';
@@ -1159,11 +1214,31 @@ begin
   from cinebook."Seats" st
   where st."AuditoriumId" = v_showtime."AuditoriumId" and st."Id" = any(p_seat_ids);
 
-  if p_combos is not null and jsonb_typeof(p_combos) = 'object' then
-    select coalesce(sum(c."Price" * (kv.value)::int), 0) into v_combos_total
+  if p_combos is not null then
+    if jsonb_typeof(p_combos) <> 'object' then
+      raise exception 'BAD_REQUEST: Danh sách combo không hợp lệ.' using errcode = '22023';
+    end if;
+
+    select count(*) into v_combo_req_count from jsonb_each_text(p_combos);
+    if v_combo_req_count > 30 then
+      raise exception 'BAD_REQUEST: Quá nhiều loại combo trong một đơn.' using errcode = '22023';
+    end if;
+
+    if exists (
+      select 1 from jsonb_each_text(p_combos) kv
+      where kv.value !~ '^[0-9]+$' or (kv.value)::int < 1 or (kv.value)::int > 10
+    ) then
+      raise exception 'BAD_REQUEST: Số lượng combo phải từ 1 đến 10.' using errcode = '22023';
+    end if;
+
+    select count(*), coalesce(sum(c."Price" * (kv.value)::int), 0)
+    into v_combo_valid_count, v_combos_total
     from jsonb_each_text(p_combos) kv
-    join cinebook."Combos" c on c."Id" = kv.key
-    where (kv.value)::int between 1 and 10;
+    join cinebook."Combos" c on c."Id" = kv.key;
+
+    if v_combo_valid_count <> v_combo_req_count then
+      raise exception 'BAD_REQUEST: Có combo không tồn tại.' using errcode = '22023';
+    end if;
   end if;
 
   select "MemberTier" into v_tier from cinebook."Users" where "Id" = v_user_id;
@@ -1299,6 +1374,7 @@ grant execute on function public.cinebook_cinemas() to anon, authenticated;
 grant execute on function public.cinebook_nearby_cinemas(double precision, double precision, double precision) to anon, authenticated;
 grant execute on function public.cinebook_movies_at_cinema(text) to anon, authenticated;
 grant execute on function public.cinebook_showtimes(text, text, date, boolean) to anon, authenticated;
+grant execute on function public.cinebook_movie_ids_by_format(text) to anon, authenticated;
 grant execute on function public.cinebook_showtime(text) to anon, authenticated;
 grant execute on function public.cinebook_seat_map(text) to anon, authenticated;
 grant execute on function public.cinebook_combos() to anon, authenticated;

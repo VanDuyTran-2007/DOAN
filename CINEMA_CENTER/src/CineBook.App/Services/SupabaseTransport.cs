@@ -15,6 +15,7 @@ public sealed class SupabaseTransport
     private readonly string sessionFile;
     private readonly object sessionLock = new();
     private string? sessionToken;
+    private long sessionVersion;
 
     internal event Action? SessionExpired;
 
@@ -48,6 +49,7 @@ public sealed class SupabaseTransport
     {
         lock (sessionLock)
         {
+            sessionVersion++;
             sessionToken = string.IsNullOrWhiteSpace(token) ? null : token.Trim();
             try
             {
@@ -73,18 +75,20 @@ public sealed class SupabaseTransport
     internal Task<T> RpcAsync<T>(string functionName, object? parameters, CancellationToken ct)
     {
         ct.ThrowIfCancellationRequested();
-        var request = CallRpcAsync<T>(functionName, parameters);
+        long version;
+        lock (sessionLock) version = sessionVersion;
+        var request = CallRpcAsync<T>(functionName, parameters, version);
         _ = request.ContinueWith(static failed => { _ = failed.Exception; },
             CancellationToken.None, TaskContinuationOptions.OnlyOnFaulted | TaskContinuationOptions.ExecuteSynchronously,
             TaskScheduler.Default);
         return request.WaitAsync(ct);
     }
 
-    private async Task<T> CallRpcAsync<T>(string functionName, object? parameters)
+    private async Task<T> CallRpcAsync<T>(string functionName, object? parameters, long requestSessionVersion)
     {
         using var response = await http.PostAsJsonAsync($"rpc/{functionName}", parameters ?? new { }, Json, CancellationToken.None);
         if (!response.IsSuccessStatusCode)
-            throw await ReadRpcExceptionAsync(response);
+            throw await ReadRpcExceptionAsync(response, requestSessionVersion);
 
         var value = await response.Content.ReadFromJsonAsync<T>(Json, CancellationToken.None);
         if (value is null && default(T) is not null)
@@ -92,7 +96,7 @@ public sealed class SupabaseTransport
         return value!;
     }
 
-    private async Task<CineBookApiException> ReadRpcExceptionAsync(HttpResponseMessage response)
+    private async Task<CineBookApiException> ReadRpcExceptionAsync(HttpResponseMessage response, long requestSessionVersion)
     {
         string? code = null;
         string? message = null;
@@ -109,11 +113,20 @@ public sealed class SupabaseTransport
 
         var raw = message ?? "";
         HttpStatusCode status;
-        if (code == "42501" || raw.StartsWith("UNAUTHORIZED:", StringComparison.Ordinal))
+        if (raw.StartsWith("FORBIDDEN:", StringComparison.Ordinal))
+        {
+            status = HttpStatusCode.Forbidden;
+        }
+        else if (code == "42501" || raw.StartsWith("UNAUTHORIZED:", StringComparison.Ordinal))
         {
             status = HttpStatusCode.Unauthorized;
-            ClearSession();
-            SessionExpired?.Invoke();
+            bool shouldExpire;
+            lock (sessionLock) shouldExpire = sessionVersion == requestSessionVersion && sessionToken is not null;
+            if (shouldExpire)
+            {
+                ClearSession();
+                SessionExpired?.Invoke();
+            }
         }
         else if (code == "P0002" || raw.StartsWith("NOT_FOUND:", StringComparison.Ordinal))
         {

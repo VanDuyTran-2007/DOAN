@@ -80,6 +80,18 @@ on conflict do nothing;
 -- Diễn viên / lồng tiếng
 insert into cinebook."MovieCast" ("MovieId", "ActorName", "SortOrder")
 select d."MovieId", d."ActorName", d."SortOrder" from (values
+  ('m01','Lâm Vỹ',1), ('m01','Ngọc Hân',2), ('m01','Quốc Bảo',3),
+  ('m02','Thanh Mai',1), ('m02','Đức Anh',2),
+  ('m03','Bé Na (lồng tiếng)',1), ('m03','Hoàng Long (lồng tiếng)',2),
+  ('m04','Khánh Linh',1), ('m04','Gia Huy',2),
+  ('m05','Hải Đăng',1), ('m05','Bích Phương',2), ('m05','Minh Tâm',3),
+  ('m06','Thu Trang',1), ('m06','Tiến Luật',2),
+  ('m07','Lồng tiếng: Ngọc Lan',1),
+  ('m08','Tuấn Kiệt',1), ('m08','Mỹ Duyên',2),
+  ('m09','Hà Anh',1), ('m09','Văn Toàn',2),
+  ('m10','Trúc Anh',1), ('m10','Khôi Nguyên',2),
+  ('m11','Lan Phương',1), ('m11','Quang Huy',2),
+  ('m12','Lồng tiếng: Bảo Nam',1),
   ('m13','Tuấn Trần',1), ('m13','Ma Ran Đô',2), ('m13','Lương Thế Thành',3), ('m13','Sally Hồng Anh',4), ('m13','Khuyến Dương',5),
   ('m14','Thúy Ngân',1), ('m14','Steven Nguyễn',2), ('m14','Ngô Kiến Huy',3), ('m14','Otis',4),
   ('m15','Hailee Steinfeld',1), ('m15','Rashida Jones',2), ('m15','Jodie Foster',3), ('m15','Walton Goggins',4),
