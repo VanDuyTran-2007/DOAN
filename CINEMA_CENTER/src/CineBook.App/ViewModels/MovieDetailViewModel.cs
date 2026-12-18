@@ -117,10 +117,11 @@ public partial class MovieDetailViewModel : ViewModelBase
         var date = Dates.FirstOrDefault(d => d.IsSelected)?.Date ?? DateTime.Today;
         var brandId = BrandFilters.FirstOrDefault(b => b.IsSelected)?.Id;
 
-        // TODO-BACKEND: GET /api/showtimes?movieId=&date= → List<Showtime>; GET /api/cinemas?brandId=&city= → List<Cinema>
-        // (backend có thể gộp thành 1 endpoint trả sẵn nhóm theo rạp để giảm số lần gọi)
-        var showtimes = await _showtimes.GetShowtimesAsync(Movie.Id, null, date, ct);
-        var cinemas = await _cinemas.GetCinemasAsync(new CinemaFilter(brandId, _state.SelectedCity?.City), ct);
+        var showtimesTask = _showtimes.GetShowtimesAsync(Movie.Id, null, date, ct);
+        var cinemasTask = _cinemas.GetCinemasAsync(new CinemaFilter(brandId, _state.SelectedCity?.City), ct);
+        await Task.WhenAll(showtimesTask, cinemasTask);
+        var showtimes = await showtimesTask;
+        var cinemas = await cinemasTask;
         return cinemas.Select(c => new CinemaShowtimes { Cinema = c, Groups = ShowtimeGroup.Build(showtimes.Where(s => s.CinemaId == c.Id)) })
                       .Where(x => x.Groups.Count > 0).ToList();
     }

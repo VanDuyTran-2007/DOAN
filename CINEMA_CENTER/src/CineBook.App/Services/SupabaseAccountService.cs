@@ -3,6 +3,7 @@ using System.IO;
 using System.Net;
 using System.Net.Http;
 using System.Text.Json;
+using System.Windows;
 using System.Windows.Media.Imaging;
 using CineBook.Models;
 using CineBook.Services.Interfaces;
@@ -21,7 +22,14 @@ public sealed class SupabaseAccountService : IAuthService, IAccountService, ISoc
         this.supabase = supabase;
         this.state = state;
         this.locations = locations;
-        supabase.SessionExpired += () => SetCurrentUser(null);
+        supabase.SessionExpired += () =>
+        {
+            var dispatcher = Application.Current?.Dispatcher;
+            if (dispatcher is not null && !dispatcher.CheckAccess())
+                dispatcher.BeginInvoke(() => SetCurrentUser(null));
+            else
+                SetCurrentUser(null);
+        };
     }
 
     public User? CurrentUser { get; private set; }

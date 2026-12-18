@@ -2,7 +2,6 @@ using CineBook.Helpers;
 using CineBook.Navigation;
 using CineBook.Services;
 using CineBook.Services.Interfaces;
-using CineBook.Services.Mock;
 using CineBook.ViewModels;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
@@ -65,7 +64,7 @@ public partial class App : Application
         {
             var rawUrl = context.Configuration["CineBook:SupabaseUrl"];
             var supabaseOrigin = Uri.TryCreate(string.IsNullOrWhiteSpace(rawUrl) ? DefaultSupabaseUrl : rawUrl.Trim(),
-                UriKind.Absolute, out var parsed)
+                UriKind.Absolute, out var parsed) && parsed.Scheme == Uri.UriSchemeHttps
                 ? new Uri(parsed.AbsoluteUri.TrimEnd('/') + "/")
                 : new Uri(DefaultSupabaseUrl);
             var publishableKey = context.Configuration["CineBook:SupabasePublishableKey"];

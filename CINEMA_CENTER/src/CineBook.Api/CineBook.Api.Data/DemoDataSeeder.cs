@@ -1,6 +1,5 @@
 using CineBook.Services.Mock;
 using Microsoft.EntityFrameworkCore;
-using MovieStatus = CineBook.Models.MovieStatus;
 using SeatType = CineBook.Models.SeatType;
 
 namespace CineBook.Api.Data;

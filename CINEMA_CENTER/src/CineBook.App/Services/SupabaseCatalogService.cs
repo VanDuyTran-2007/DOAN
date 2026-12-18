@@ -7,23 +7,36 @@ namespace CineBook.Services;
 
 public sealed class SupabaseCatalogService(SupabaseTransport supabase) : IMovieService, ICinemaService, IShowtimeService
 {
-    private readonly object movieRequestLock = new();
-    private Task<Movie[]>? movieRequest;
+    private static readonly TimeSpan CatalogCacheTtl = TimeSpan.FromMinutes(2);
+    private readonly CachedSlot<Movie[]> moviesCache = new();
+    private readonly CachedSlot<Brand[]> brandsCache = new();
+    private readonly CachedSlot<Cinema[]> cinemasCache = new();
 
-    private Task<Movie[]> MoviesAsync(CancellationToken ct)
+    private sealed class CachedSlot<T>
     {
-        lock (movieRequestLock)
+        private readonly object gate = new();
+        private Task<T>? task;
+        private DateTimeOffset expiresAt;
+
+        internal Task<T> GetAsync(Func<Task<T>> loader, CancellationToken ct)
         {
-            if (movieRequest is not { IsCompleted: false })
+            lock (gate)
             {
-                movieRequest = supabase.RpcAsync<Movie[]>("cinebook_movies", new { }, CancellationToken.None);
-                _ = movieRequest.ContinueWith(static failed => { _ = failed.Exception; },
-                    CancellationToken.None, TaskContinuationOptions.OnlyOnFaulted | TaskContinuationOptions.ExecuteSynchronously,
-                    TaskScheduler.Default);
+                if (task is null || task.IsFaulted || (task.IsCompletedSuccessfully && DateTimeOffset.UtcNow >= expiresAt))
+                {
+                    expiresAt = DateTimeOffset.UtcNow + CatalogCacheTtl;
+                    task = loader();
+                    _ = task.ContinueWith(static failed => { _ = failed.Exception; },
+                        CancellationToken.None, TaskContinuationOptions.OnlyOnFaulted | TaskContinuationOptions.ExecuteSynchronously,
+                        TaskScheduler.Default);
+                }
+                return task.WaitAsync(ct);
             }
-            return movieRequest.WaitAsync(ct);
         }
     }
+
+    private Task<Movie[]> MoviesAsync(CancellationToken ct) =>
+        moviesCache.GetAsync(() => supabase.RpcAsync<Movie[]>("cinebook_movies", new { }, CancellationToken.None), ct);
 
     public async Task<IReadOnlyList<Movie>> GetNowShowingAsync(CancellationToken ct = default) =>
         (await MoviesAsync(ct)).Where(m => m.Status == MovieStatus.NowShowing).ToArray();
@@ -48,9 +61,8 @@ public sealed class SupabaseCatalogService(SupabaseTransport supabase) : IMovieS
         if (query.Status is { } status) movies = movies.Where(m => m.Status == status);
         if (query.Format is { } format)
         {
-            var showtimes = await supabase.RpcAsync<Showtime[]>("cinebook_showtimes",
-                new { p_movie_id = (string?)null, p_cinema_id = (string?)null, p_date = (string?)null, p_upcoming = true }, ct);
-            var movieIds = showtimes.Where(s => s.Format == format).Select(s => s.MovieId).ToHashSet();
+            var movieIds = (await supabase.RpcAsync<string[]>("cinebook_movie_ids_by_format",
+                new { p_format = format.ToString() }, ct)).ToHashSet(StringComparer.Ordinal);
             movies = movies.Where(m => movieIds.Contains(m.Id));
         }
         var matching = (query.Sort == MovieSort.Rating ? movies.OrderByDescending(m => m.Rating) :
@@ -63,10 +75,10 @@ public sealed class SupabaseCatalogService(SupabaseTransport supabase) : IMovieS
         (await MoviesAsync(ct)).SelectMany(m => m.Genres).Distinct().Order().ToArray();
 
     public async Task<IReadOnlyList<Brand>> GetBrandsAsync(CancellationToken ct = default) =>
-        await supabase.RpcAsync<Brand[]>("cinebook_brands", new { }, ct);
+        await brandsCache.GetAsync(() => supabase.RpcAsync<Brand[]>("cinebook_brands", new { }, CancellationToken.None), ct);
 
     public async Task<IReadOnlyList<Cinema>> GetCinemasAsync(CinemaFilter filter, CancellationToken ct = default) =>
-        (await supabase.RpcAsync<Cinema[]>("cinebook_cinemas", new { }, ct)).Where(c =>
+        (await cinemasCache.GetAsync(() => supabase.RpcAsync<Cinema[]>("cinebook_cinemas", new { }, CancellationToken.None), ct)).Where(c =>
             (filter.BrandId is null || c.BrandId == filter.BrandId) &&
             (filter.City is null || c.City == filter.City) &&
             (filter.District is null || c.District == filter.District)).ToArray();
